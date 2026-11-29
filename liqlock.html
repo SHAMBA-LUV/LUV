@@ -84,6 +84,18 @@ footer a{color:var(--pink);text-decoration:underline;text-underline-offset:3px}
 a{transition:color .15s,border-color .15s,text-decoration-color .15s}
 a:hover{color:#0ecb81 !important;border-bottom-color:#0ecb81 !important;text-decoration-color:#0ecb81 !important}
 a:hover b,a:hover code,a:hover span{color:#0ecb81 !important}
+/* the token: contract address (one-tap copy) + the 1T quote (site.js fills the data-luv-* fields) */
+.copybox{border:1px solid #2c2244;border-radius:14px;background:#0c0814;padding:14px 16px;margin:.4em 0 1em}
+.copybox .lbl{display:block;color:var(--muted);font-size:.88rem;margin-bottom:6px}
+.copybox .full{display:block;font-family:var(--mono);font-size:clamp(.88rem,2.4vw,1.08rem);color:var(--gold);word-break:break-all;user-select:all;line-height:1.4}
+.copybox .row{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px;align-items:center}
+.copybtn{font:inherit;font-weight:700;background:var(--gold);color:#2a1d00;border:0;border-radius:999px;padding:9px 18px;cursor:pointer}
+.copybtn[data-done]{background:var(--green);color:#062}
+.price{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px;padding:12px 0;border-top:1px solid #2c2244;border-bottom:1px solid #2c2244}
+.price .n{font-family:var(--mono);font-size:1.6rem;font-weight:700;color:var(--gold)}
+.price .u{color:var(--muted)}
+.price .d{font-family:var(--mono);font-size:.84rem;color:var(--muted)}
+.price .up{color:var(--green)} .price .dn{color:#ff7b9c}
 </style>
 
 <link rel="icon" href="gfx/dollar.ico" sizes="any">
@@ -137,6 +149,44 @@ a:hover b,a:hover code,a:hover span{color:#0ecb81 !important}
     </div>
     <p id="s-treasury" class="fine">…</p>
     <p id="s-read" class="readat">reading the chain…</p>
+  </div>
+
+  <div class="card" id="token">
+    <h2>The token — SHAMBA LUV (LUV)</h2>
+    <div class="copybox"><span class="lbl">the LUV contract, Ethereum mainnet</span><code class="full">0x2711111111683B8708cb9a48cBf36a51315F8254</code><div class="row"><button type="button" class="copybtn" data-copy="0x2711111111683B8708cb9a48cBf36a51315F8254">copy address</button><a class="lk" href="https://etherscan.io/address/0x2711111111683B8708cb9a48cBf36a51315F8254#code" target="_blank" rel="noopener">verified on Etherscan</a></div></div>
+    <div class="price" aria-live="polite">
+      <span class="n" data-luv-1t>…</span><span class="d" data-luv-tick></span><span class="u">to buy one trillion LUV on Uniswap</span><span class="d" data-luv-sell></span>
+      <span class="d" data-luv-mix title="LUV has no dollar market: its USD price is a cross rate, LUV/ETH from the pair times ETH/USD"></span>
+      <span class="d" data-luv-h24></span>
+      <span class="d" data-luv-block></span>
+      <a class="d lk" href="chart.html#derivation" title="Indicative quote, not a firm price. LUV/ETH comes from the pair's reserves (x·y=k, with the 0.3% pool fee and the order's own price impact); multiplied by ETH/USD (the median of three on-chain markets) it gives a derived USD cross rate. The 5% token fee is not in the quote.">how this price is derived</a>
+    </div>
+    <div class="grid" style="margin-top:1em">
+      <div class="cell"><span class="label">Pair reserve · LUV</span><span class="value big goldc" data-luv-pool-luv>…</span><span class="fine" style="margin:.2em 0 0">worth <span data-luv-pool-side>…</span></span></div>
+      <div class="cell"><span class="label">Pair reserve · ETH</span><span class="value big" data-luv-pool-eth>…</span><span class="fine" style="margin:.2em 0 0">worth <span data-luv-pool-side>…</span></span></div>
+      <div class="cell"><span class="label">The pair, both sides combined</span><span class="value big green" data-luv-pool-total>…</span><span class="fine" style="margin:.2em 0 0">= <span data-luv-pool-total-eth>…</span></span></div>
+    </div>
+    <div class="copybox" style="margin-top:1em"><span class="lbl">market capitalization = circulating supply × price</span>
+      <span class="full" style="user-select:text"><span data-luv-supply>…</span> × <span data-luv-spot>…</span> = <b data-luv-mcap2>…</b></span>
+      <span class="fine" style="display:block">supply: <span data-luv-supply-why>…</span> · price: the pair’s mid (spot) price, not the buy quote ·
+        fully diluted valuation (everything minted × price): <span data-luv-fdv>…</span></span></div>
+    <p class="fine">An <b>indicative quote</b> at a <b>derived cross rate</b>: LUV trades only against ETH, so the
+      dollar figure is LUV/ETH from the pair's reserves × ETH/USD from three on-chain markets, read by your browser
+      every 15 seconds. The pair holds equal value on each side, so the LUV reserve is valued at the ETH reserve’s price and the pair’s total is twice either side. The quote includes the pool's 0.3% fee and the order's own price impact; the 5% LUV trade fee comes
+      on top. Set slippage to 10%.</p>
+  </div>
+
+  <div class="card" id="overview">
+    <h2>Project overview — SHAMBA LUV, as the chain has it</h2>
+    <div class="trailrow"><span class="what"><b>What it is.</b> SHAMBA (LUV), a reflection token on Ethereum mainnet, launched July 2026. Source verified on Etherscan. 18 decimals.</span></div>
+    <div class="trailrow"><span class="what"><b>Supply.</b> 111,111,111,111,111,111 LUV (a repunit), all minted at deployment; the contract has no mint function. Part has since been burned, so the circulating figure in the formula above is lower.</span></div>
+    <div class="trailrow"><span class="what"><b>Market.</b> One market: the Uniswap V2 LUV/WETH pair <span class="mono">0x57D2…8a31</span>, seeded on 2026-07-27 with the V2 maximum of 2¹¹²−1 wei of LUV against 0.0519 ETH. No listing price, no market maker: the pool is the price.</span></div>
+    <div class="trailrow"><span class="what"><b>Fees.</b> 5% on trades through the pair, split 3% to holders (reflection), 1% to the pool, 1% to the team. Wallet-to-wallet transfers carry no fee and no minimum: 1 LUV == 1 LUV. A buy-and-sell round trip costs about 10.3% before price impact and gas.</span></div>
+    <div class="trailrow"><span class="what"><b>Limits.</b> Maximum transaction 1% of supply; the pair, the treasury and the platform contracts are exempt.</span></div>
+    <div class="trailrow"><span class="what"><b>Control.</b> The token's owner is bankon.eth <span class="mono">0x10f7…D169</span> (treasury and deployer). Ownership is <b>not renounced</b>: the owner can still set fee and limit exemptions.</span></div>
+    <div class="trailrow"><span class="what"><b>Liquidity.</b> The treasury's LP sits in <span class="mono">liquidity_locker</span> <span class="mono">0x1111…f502</span>: ownerless, extend-only, no early exit, source verified. Its live state, maturity and the beneficiary's options are read above and below.</span></div>
+    <div class="trailrow"><span class="what"><b>Distribution.</b> The free airdrop is closed; Polygon-era LUV is honoured 1:1 on Ethereum. LUV exists only at <span class="mono">0x2711…8254</span> on Ethereum; any other "LUV" is not LUV.</span></div>
+    <p class="fine">Sources: the verified contracts on Etherscan, the pair's reserves and <a href="llms.txt">llms.txt</a> · questions in the <a href="faq.html">FAQ</a>.</p>
   </div>
 
   <div class="card notice" id="maturity" hidden>
@@ -267,6 +317,6 @@ a:hover b,a:hover code,a:hover span{color:#0ecb81 !important}
 <script src="liqlock.js?v=6"></script>
 <script src="substrate/luv-share.js?v=9"></script>
 <script src="substrate/luv-cardshare.js?v=1"></script>
-<script src="site.js?v=13"></script>
+<script src="site.js?v=14"></script>
 </body>
 </html>

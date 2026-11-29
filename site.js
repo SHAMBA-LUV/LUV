@@ -33,6 +33,26 @@
     document.querySelectorAll("[data-luv-mix]").forEach((el) => (el.textContent = (m.priceNative * 1e18).toFixed(4) + " wei per LUV × ETH $" + Number(m.ethUsd).toFixed(2)));
     document.querySelectorAll("[data-luv-mcap]").forEach((el) => (el.textContent = "$" + Math.round(m.marketCap).toLocaleString()));
     document.querySelectorAll("[data-luv-liq]").forEach((el) => (el.textContent = "$" + Math.round(m.liquidity.usd).toLocaleString()));
+    // the pair's two reserves, each side valued in USD, and the two combined (a V2 pair holds equal value on each side)
+    if (m.liquidity && m.liquidity.quote > 0) {
+      const L = m.liquidity, side = L.quote * Number(m.ethUsd), luvQ = (n) => n >= 1e15 ? (n / 1e15).toFixed(4) + " quadrillion" : fmtBig(n);
+      document.querySelectorAll("[data-luv-pool-luv]").forEach((el) => (el.textContent = luvQ(L.base) + " LUV"));
+      document.querySelectorAll("[data-luv-pool-eth]").forEach((el) => (el.textContent = L.quote.toFixed(4) + " ETH"));
+      document.querySelectorAll("[data-luv-pool-side]").forEach((el) => (el.textContent = "$" + side.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })));
+      document.querySelectorAll("[data-luv-pool-total-eth]").forEach((el) => (el.textContent = (L.quote * 2).toFixed(4) + " ETH"));
+      document.querySelectorAll("[data-luv-pool-total]").forEach((el) => (el.textContent = "$" + (side * 2).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })));
+    }
+    // market capitalization = supply × price, priced at the mid (spot) price, not the buy quote; FDV uses everything minted
+    // (shown only once market.json has given the burned amount, so the supply is never overstated)
+    if (m.burned != null) {
+      const minted = m.totalSupply || 111111111111111111, burned = m.burned || 0, sup = minted - burned, q = (n) => (n / 1e15).toFixed(4) + " quadrillion";
+      const money = (v) => "$" + Math.round(v).toLocaleString();
+      document.querySelectorAll("[data-luv-supply]").forEach((el) => (el.textContent = q(sup) + " LUV"));
+      document.querySelectorAll("[data-luv-supply-why]").forEach((el) => (el.textContent = q(minted) + " minted − " + q(burned) + " burned"));
+      document.querySelectorAll("[data-luv-spot]").forEach((el) => (el.textContent = "$" + (m.priceUsd * 1e12).toFixed(6) + " per trillion"));
+      document.querySelectorAll("[data-luv-mcap2]").forEach((el) => (el.textContent = money(m.priceUsd * sup)));
+      document.querySelectorAll("[data-luv-fdv]").forEach((el) => (el.textContent = money(m.priceUsd * minted)));
+    }
     document.querySelectorAll("[data-luv-x]").forEach((el) => (el.textContent = m.priceX.toFixed(2) + "x"));
     document.querySelectorAll("[data-luv-wei]").forEach((el) => (el.textContent = (m.priceNative * 1e18).toFixed(2) + " wei"));
     document.querySelectorAll("[data-luv-eth]").forEach((el) => {
@@ -70,7 +90,7 @@
       var sq = Number(BigInt("0x" + rs[4].result.slice(2, 66))) / Math.pow(2, 96), e3 = 1e12 / (sq * sq);
       var es = [e1, e2, e3].filter(function (x) { return isFinite(x) && x > 0; }).sort(function (x, y) { return x - y; }), med = es[Math.floor(es.length / 2)], ethUsd = (isFinite(e3) && e3 > 0 && Math.abs(e3 / med - 1) < 0.02) ? e3 : med; // the V3 pool leads (it moves every block); the V2 pairs bound it
       var nat = weth / luv, usd = nat * ethUsd;
-      var m = lastMarket ? Object.assign({}, lastMarket) : { priceChange: { h24: 0 }, totalSupply: 111111111111111111, burned: 0 };
+      var m = lastMarket ? Object.assign({}, lastMarket) : { priceChange: { h24: 0 }, totalSupply: 111111111111111111, burned: null };
       m.t = Date.now(); m.priceUsd = usd; m.priceNative = nat; m.oneTrillionUsd = usd * 1e12; m.ethUsd = ethUsd; m.priceX = nat / SEED_NATIVE;
       m.liquidity = { usd: weth * ethUsd * 2, quote: weth, base: luv }; m.reserves = { luv: luv, weth: weth }; m.quotes = quotesFrom(luv, weth, ethUsd); m.marketCap = usd * ((m.totalSupply || 111111111111111111) - (m.burned || 0));
       m.chronos = { block_number: parseInt(rs[2].result, 16) };
