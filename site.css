@@ -217,3 +217,7 @@ h1 [data-luv-tick].up{color:var(--verified)} h1 [data-luv-tick].dn{color:#ff7b9c
 .stat .eth-card span{display:block;color:#aeb8ee}
 .stat .eth-card b.tick-up{animation:ethup 1.6s ease-out} .stat .eth-card b.tick-dn{animation:ethdn 1.6s ease-out}
 @keyframes ethup{0%{color:var(--verified)}100%{color:#c9d1fa}} @keyframes ethdn{0%{color:#ff7b9c}100%{color:#c9d1fa}}
+
+/* each green check opens the live component it proves, in the cockpit (the text beside it opens the chain record) */
+.acts .ck{color:var(--verified);text-decoration:none;border:1px solid rgba(14,203,129,.45);border-radius:999px;width:1.6em;height:1.6em;line-height:1.5em;display:inline-block;font-weight:800;transition:background .15s,box-shadow .15s}
+.acts .ck:hover,.acts .ck:focus-visible{background:rgba(14,203,129,.16);box-shadow:0 0 0 3px rgba(14,203,129,.35);outline:0}

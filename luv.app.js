@@ -410,7 +410,7 @@
     };
     $('tasklist').replaceChildren(...tasks.map((a) => {
       const el = document.createElement('div');
-      el.className = 'task';
+      el.className = 'task'; el.dataset.task = a.name;
       const head = document.createElement('div');
       head.className = 'taskhead';
       const stat = (mine.stats || {})[a.name];
@@ -767,12 +767,31 @@
     if (myProvider !== 'metamask') { const pk = $('pkrow'); if (pk) pk.hidden = false; }
     await refreshStatus();
     loadDrip(); // the LUVdrip meter + the accumulated tally
-    // loadTasks() disabled — the earn/IncentiveDistributor rail is "coming soon" (Phase 3).
+    loadTasks(); // share the LUV: the IncentiveDistributor rail, accruing into the same tally as the LUVdrip
     // the old dashboard refreshed the balance every 30s while visible
     if (!balTimer) balTimer = setInterval(() => { if (!document.hidden) refreshStatus(); }, 30000);
     return true;
   }
 
+
+  // ── share the LUV: one tap to post, then the matching paste-back form opens and takes focus ──
+  function openTask(name) {
+    const box = $('tasklist'); if (!box) return;
+    const el = box.querySelector('.task[data-task="' + name + '"]') || box.querySelector('.task');
+    if (!el) return;
+    box.querySelectorAll('.task.hot').forEach((t) => t.classList.remove('hot'));
+    el.classList.add('hot');
+    const input = el.querySelector('input'); if (input) { input.placeholder = 'paste the link to the post you just made'; setTimeout(() => input.focus({ preventScroll: true }), 300); }
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+  document.querySelectorAll('[data-share-task]').forEach((a) => a.addEventListener('click', () => setTimeout(() => openTask(a.dataset.shareTask), 600)));
+  (function () {
+    const b = $('share-native'); if (!b || !navigator.share) return;
+    b.hidden = false;
+    b.addEventListener('click', async () => {
+      try { await navigator.share({ title: 'SHAMBA LUV', text: 'LUV is priceless ❤ 1 LUV == 1 LUV — a million LUV a day just for logging in. HOLD LUV to watch LUV grow @shambaluv #SHAMBALUV', url: 'https://luv.pythai.net' }); openTask('post'); } catch (e) { /* dismissed */ }
+    });
+  })();
   // ── wire the controls ──────────────────────────────────────────────────────
   for (const id of ['connectbtn', 'collectword', 'collectbtn', 'loginbtn']) on(id, 'click', openModal);
   document.querySelectorAll('[data-open-login]').forEach((el) => el.addEventListener('click', openModal));

@@ -35,7 +35,7 @@
 
 <link rel="icon" href="gfx/heart.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="gfx/heart-512.png">
-<link rel="stylesheet" href="site.css?v=10">
+<link rel="stylesheet" href="site.css?v=11">
 </head>
 <body>
 <nav class="nav"><div class="wrap">
@@ -98,8 +98,8 @@
       <details><summary>the actuality</summary><ul class="acts">
         <li class="doc"><span class="k">📄</span><a href="https://github.com/SHAMBA-LUV/SHAMBALUV/blob/main/docs/REFLECTIONS.md" target="_blank" rel="noopener">REFLECTIONS.md, the mechanism written out</a></li>
         <li class="doc"><span class="k">📄</span><a href="https://github.com/SHAMBA-LUV/LUV/blob/main/contracts/ShambaLuv.sol" target="_blank" rel="noopener">ShambaLuv.sol, the source</a></li>
-        <li class="chain"><span class="k">✓</span><a href="https://etherscan.io/address/0x2711111111683B8708cb9a48cBf36a51315F8254#code" target="_blank" rel="noopener">verified on Etherscan: the deployed bytecode matches this source</a></li>
-        <li class="chain"><span class="k">✓</span><a href="https://etherscan.io/tx/0x1a496461d1f2e1a58b103105b3e15c8752560521a74accf0f553464ef4dade27" target="_blank" rel="noopener">the pair excluded from reflection</a> <span class="h">tx 0x1a49…de27</span></li>
+        <li class="chain"><a class="k ck" href="liqlock.html#token" title="the token in the cockpit: contract, quote, pair, market cap">✓</a><a href="https://etherscan.io/address/0x2711111111683B8708cb9a48cBf36a51315F8254#code" target="_blank" rel="noopener">verified on Etherscan: the deployed bytecode matches this source</a></li>
+        <li class="chain"><a class="k ck" href="liqlock.html#c-pair" title="the pair in the cockpit, read live">✓</a><a href="https://etherscan.io/tx/0x1a496461d1f2e1a58b103105b3e15c8752560521a74accf0f553464ef4dade27" target="_blank" rel="noopener">the pair excluded from reflection</a> <span class="h">tx 0x1a49…de27</span></li>
       </ul></details>
     </details>
   </div></details>
@@ -111,8 +111,8 @@
       <p>Two gates, time and block height, must both pass. A lock can be made longer by its beneficiary, never shorter by anyone. The locker was deployed through the deterministic Create3d factory, so its six-leading-1s address is reproducible on every EVM chain, and only by the treasury.</p>
       <details><summary>the actuality</summary><ul class="acts">
         <li class="page"><span class="k">◉</span><a href="liqlock.html">liqlock.html, the live proof read from the chain</a></li>
-        <li class="chain"><span class="k">✓</span><a href="https://etherscan.io/tx/0xc2c3c73d2bfa216807e900abb17eff4a98808b45768cf11f23e829e52a10390d" target="_blank" rel="noopener">lock #1: 16,419,484.36 LP, the full position</a> <span class="h">block 25,827,873</span></li>
-        <li class="chain"><span class="k">✓</span><a href="https://etherscan.io/address/0x111111f70cb3469B5285862d7a4e7Cb53d04f502#code" target="_blank" rel="noopener">the locker, source verified</a></li>
+        <li class="chain"><a class="k ck" href="liqlock.html#locks" title="every lock in the cockpit, its state read live">✓</a><a href="https://etherscan.io/tx/0xc2c3c73d2bfa216807e900abb17eff4a98808b45768cf11f23e829e52a10390d" target="_blank" rel="noopener">lock #1: 16,419,484.36 LP, the full position</a> <span class="h">block 25,827,873</span></li>
+        <li class="chain"><a class="k ck" href="liqlock.html#c-locker" title="the locker in the cockpit, read live">✓</a><a href="https://etherscan.io/address/0x111111f70cb3469B5285862d7a4e7Cb53d04f502#code" target="_blank" rel="noopener">the locker, source verified</a></li>
         <li class="doc"><span class="k">📄</span><a href="https://github.com/SHAMBA-LUV/liq-locker" target="_blank" rel="noopener">liq-locker: source, 113 tests, mainnet-fork rehearsal, deployment report</a></li>
       </ul></details>
     </details>
@@ -124,8 +124,8 @@
       <p>The pool was seeded at the Uniswap V2 maximum, 2¹¹²−1 wei of LUV. The price is quoted as USD per trillion LUV because a trillion is the natural unit of a 111-quadrillion supply. ETH/USD is the median of two on-chain stablecoin pairs and one external mirror.</p>
       <details><summary>the actuality</summary><ul class="acts">
         <li class="page"><span class="k">◉</span><a href="chart.html">the chart, and the arithmetic behind it</a></li>
-        <li class="chain"><span class="k">✓</span><a href="https://etherscan.io/tx/0x9f8e0bf6e566e809ca78eb18730b8f4305534e755a98a78f7924794757d4ff13" target="_blank" rel="noopener">the liquidity add that created the pair</a> <span class="h">2026-07-27</span></li>
-        <li class="chain"><span class="k">✓</span><a href="https://etherscan.io/address/0x57D2085Aa859a145cB107845AD03c0eAAFBD8a31" target="_blank" rel="noopener">the pair contract</a></li>
+        <li class="chain"><a class="k ck" href="chart.html#derivation" title="the seed and the price it set, in the cockpit">✓</a><a href="https://etherscan.io/tx/0x9f8e0bf6e566e809ca78eb18730b8f4305534e755a98a78f7924794757d4ff13" target="_blank" rel="noopener">the liquidity add that created the pair</a> <span class="h">2026-07-27</span></li>
+        <li class="chain"><a class="k ck" href="liqlock.html#token" title="the pair’s reserves and value in the cockpit">✓</a><a href="https://etherscan.io/address/0x57D2085Aa859a145cB107845AD03c0eAAFBD8a31" target="_blank" rel="noopener">the pair contract</a></li>
         <li class="doc"><span class="k">📄</span><a href="https://github.com/SHAMBA-LUV/LUV/blob/main/docs/WEI_OF_LUV.md" target="_blank" rel="noopener">The WEI of LUV, the exact arithmetic</a></li>
       </ul></details>
     </details>
@@ -136,8 +136,8 @@
     <details><summary>how it is engineered</summary>
       <p>The Create3d factory sits at the same address on Ethereum, Optimism, Arbitrum, Base and Polygon today. The launcher deployed the token in one genesis transaction and handed ownership to the treasury. The rail was proven multichain with SCIEN·TIFIC, a sibling token, live at one address on four chains.</p>
       <details><summary>the actuality</summary><ul class="acts">
-        <li class="chain"><span class="k">✓</span><a href="https://etherscan.io/tx/0x18721213d12d6e43069f4540f371e80735fbfd48e220b40259de819322d36f45" target="_blank" rel="noopener">LUV genesis: launcher and token in one transaction</a> <span class="h">2026-07-25</span></li>
-        <li class="chain"><span class="k">✓</span><a href="https://etherscan.io/address/0xa5A2581d564248801cc5e06DbB764c99c170320A" target="_blank" rel="noopener">Create3d on Ethereum</a> <span class="h">also on <a href="https://optimistic.etherscan.io/address/0xa5A2581d564248801cc5e06DbB764c99c170320A" target="_blank" rel="noopener">OP</a> · <a href="https://arbiscan.io/address/0xa5A2581d564248801cc5e06DbB764c99c170320A" target="_blank" rel="noopener">ARB</a> · <a href="https://basescan.org/address/0xa5A2581d564248801cc5e06DbB764c99c170320A" target="_blank" rel="noopener">Base</a> · <a href="https://polygonscan.com/address/0xa5A2581d564248801cc5e06DbB764c99c170320A" target="_blank" rel="noopener">Polygon</a></span></li>
+        <li class="chain"><a class="k ck" href="liqlock.html#c-luv" title="the token contract in the cockpit, read live">✓</a><a href="https://etherscan.io/tx/0x18721213d12d6e43069f4540f371e80735fbfd48e220b40259de819322d36f45" target="_blank" rel="noopener">LUV genesis: launcher and token in one transaction</a> <span class="h">2026-07-25</span></li>
+        <li class="chain"><a class="k ck" href="liqlock.html#overview" title="one address on every chain: the project overview in the cockpit">✓</a><a href="https://etherscan.io/address/0xa5A2581d564248801cc5e06DbB764c99c170320A" target="_blank" rel="noopener">Create3d on Ethereum</a> <span class="h">also on <a href="https://optimistic.etherscan.io/address/0xa5A2581d564248801cc5e06DbB764c99c170320A" target="_blank" rel="noopener">OP</a> · <a href="https://arbiscan.io/address/0xa5A2581d564248801cc5e06DbB764c99c170320A" target="_blank" rel="noopener">ARB</a> · <a href="https://basescan.org/address/0xa5A2581d564248801cc5e06DbB764c99c170320A" target="_blank" rel="noopener">Base</a> · <a href="https://polygonscan.com/address/0xa5A2581d564248801cc5e06DbB764c99c170320A" target="_blank" rel="noopener">Polygon</a></span></li>
         <li class="doc"><span class="k">📄</span><a href="https://github.com/cypherpunk4096/standard" target="_blank" rel="noopener">the cypherpunk4096 standard: determinism as identity</a></li>
         <li class="page"><span class="k">◉</span><a href="roadmap.html#crosschain">the cross-chain deployment, on the roadmap</a></li>
       </ul></details>
@@ -162,7 +162,7 @@
     <details><summary>how it is engineered</summary>
       <p>Batch gifting rides LUVbus, a zero-custody multisend that delivers the same amount to every seat in one transaction. The earn rail, the IncentiveDistributor, pays verified actions from an on-chain registry. Airdrop claims were signature-gated and are recorded on chain.</p>
       <details><summary>the actuality</summary><ul class="acts">
-        <li class="chain"><span class="k">✓</span><a href="https://etherscan.io/tx/0x2db0403b58fc06f4fc6a7fae3934005872fdcab1f405e6e787426818f9946e13" target="_blank" rel="noopener">the first signature-gated claim on mainnet</a></li>
+        <li class="chain"><a class="k ck" href="app.html" title="claims live on your dashboard">✓</a><a href="https://etherscan.io/tx/0x2db0403b58fc06f4fc6a7fae3934005872fdcab1f405e6e787426818f9946e13" target="_blank" rel="noopener">the first signature-gated claim on mainnet</a></li>
         <li class="doc"><span class="k">📄</span><a href="https://github.com/SHAMBA-LUV/LUV/blob/main/docs/MULTISEND.md" target="_blank" rel="noopener">MULTISEND.md: LUVbus</a> and <a href="https://github.com/SHAMBA-LUV/MultiSend" target="_blank" rel="noopener">the first multisend test, its origin</a></li>
         <li class="doc"><span class="k">📄</span><a href="https://github.com/SHAMBA-LUV/SHAMBALUV/blob/main/docs/firstLUV.md" target="_blank" rel="noopener">firstLUV: your first LUV and the key that holds it</a></li>
       </ul></details>
@@ -186,7 +186,7 @@
 <section id="share"><div class="wrap">
   <h2>Share the LUV</h2>
   <p class="lede">Sharing is caring, and sharing is the marketing. Every share carries the gold heart card, and signed-in participants earn LUV for the post through the IncentiveDistributor.</p>
-  <div class="copybox"><span class="lbl">the link to share</span><code class="full" id="shareurl">https://luv.pythai.net</code><div class="row"><a class="buy" href="https://twitter.com/intent/tweet?text=LUV%20is%20priceless%20%E2%9D%A4%201%20LUV%20%3D%3D%201%20LUV%20%E2%80%94%20hold%20LUV%2C%20earn%20LUV%2C%20sharing%20is%20caring%20%40shambaluv%20%23SHAMBALUV%20https%3A%2F%2Fluv.pythai.net" target="_blank" rel="noopener">post on 𝕏</a><a class="alt" href="https://t.me/share/url?url=https%3A%2F%2Fluv.pythai.net&text=LUV%20is%20priceless%20%E2%9D%A4%201%20LUV%20%3D%3D%201%20LUV%20%E2%80%94%20sharing%20is%20caring" target="_blank" rel="noopener">share on Telegram</a><button type="button" class="copybtn" data-copy="https://luv.pythai.net">copy link</button><a class="alt" href="app.html">sign in to earn for sharing</a></div></div>
+  <div class="copybox"><span class="lbl">the link to share</span><code class="full" id="shareurl">https://luv.pythai.net</code><div class="row"><a class="buy" href="https://twitter.com/intent/tweet?text=LUV%20is%20priceless%20%E2%9D%A4%201%20LUV%20%3D%3D%201%20LUV%20%E2%80%94%20hold%20LUV%2C%20earn%20LUV%2C%20sharing%20is%20caring%20%40shambaluv%20%23SHAMBALUV%20https%3A%2F%2Fluv.pythai.net" target="_blank" rel="noopener">post on 𝕏</a><a class="alt" href="https://t.me/share/url?url=https%3A%2F%2Fluv.pythai.net&text=LUV%20is%20priceless%20%E2%9D%A4%201%20LUV%20%3D%3D%201%20LUV%20%E2%80%94%20sharing%20is%20caring" target="_blank" rel="noopener">share on Telegram</a><button type="button" class="copybtn" data-copy="https://luv.pythai.net">copy link</button><a class="alt" href="app.html#taskspanel">sign in to earn for sharing</a></div></div>
   <p class="small">Paste your post link back on the dashboard and the reward is credited to your wallet, paid on chain, deduplicated so the same post never pays twice. Rewards and limits are whatever the on-chain registry says.</p>
 </div></section>
 <section id="ledger"><div class="wrap">
@@ -195,7 +195,7 @@
   <div class="tblwrap"><table class="ledgertbl">
     <tr><th>what</th><th>address</th></tr>
     <tr><td>LUV, the token (source verified)</td><td><a class="addr" href="https://etherscan.io/address/0x2711111111683B8708cb9a48cBf36a51315F8254#code" target="_blank" rel="noopener">0x2711111111683B8708cb9a48cBf36a51315F8254</a></td></tr>
-    <tr><td>LUV/WETH pair, Uniswap V2</td><td><a class="addr" href="https://etherscan.io/address/0x57D2085Aa859a145cB107845AD03c0eAAFBD8a31" target="_blank" rel="noopener">0x57D2085Aa859a145cB107845AD03c0eAAFBD8a31</a></td></tr>
+    <tr><td>LUV/WETH pair, Uniswap V2</td><td><a class="addr" href="https://etherscan.io/address/0x57D2085Aa859a145cB107845AD03c0eAAFBD8a31" target="_blank" rel="noopener">0x57D2085Aa859a145cB107845AD03c0eAAFBD8a31</a> <a class="h" href="https://dexscreener.com/ethereum/0x57d2085aa859a145cb107845ad03c0eaafbd8a31" target="_blank" rel="noopener">DexScreener</a></td></tr>
     <tr><td>the liquidity lock, ownerless (100% of LP)</td><td><a class="addr" href="https://etherscan.io/address/0x111111f70cb3469B5285862d7a4e7Cb53d04f502#code" target="_blank" rel="noopener">0x111111f70cb3469B5285862d7a4e7Cb53d04f502</a></td></tr>
     <tr><td>treasury, owner, deployer: bankon.eth</td><td><a class="addr" href="https://etherscan.io/address/0x10f7Ee226B16bea7f365Dc1eDEF159Fc1957D169" target="_blank" rel="noopener">0x10f7Ee226B16bea7f365Dc1eDEF159Fc1957D169</a></td></tr>
   </table></div>

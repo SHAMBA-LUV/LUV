@@ -12,8 +12,8 @@
 <meta property="og:description" content="A sovereign wallet created for you, the key handed to you. Hold LUV, earn LUV.">
 <meta property="og:image" content="https://luv.pythai.net/gfx/og-card.png?v=2">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="site.css?v=10">
-<link rel="stylesheet" href="app.css?v=4">
+<link rel="stylesheet" href="site.css?v=11">
+<link rel="stylesheet" href="app.css?v=5">
 </head>
 <body>
 <nav class="nav"><div class="wrap">
@@ -207,20 +207,32 @@
       </div>
     </div>
     <div class="panel" style="margin-top:16px" id="taskspanel">
-      <div class="k">share the LUV — earn more</div>
-      <div class="comingsoon" style="border-color:rgba(126,226,160,.55)">✨ <b>Sharing is Caring</b> ❤
-        <span>Your daily <b>LUVdrip</b> flows above — <b>a million LUV a day, earned by logging in</b>. Want more? <b>Tweet about LUV</b> — sharing IS the marketing, and the earn rail rewards it.</span>
-      </div>
-      <div class="row" style="margin-top:12px">
-        <a class="btn" href="https://twitter.com/intent/tweet?text=the%20LUVdrip%20is%20flowing%20%E2%80%94%20a%20million%20LUV%20a%20day%20%E2%9D%A4%20HOLD%20LUV%20to%20watch%20LUV%20grow%20%40shambaluv%20%23SHAMBALUV%20https%3A%2F%2Fluv.pythai.net" target="_blank" rel="noopener">𝕏 tweet to earn LUV</a>
-      </div>
+      <div class="k">share the LUV — and add to your LUVdrip</div>
+      <p class="sharelede"><b>Sharing is caring.</b> Post about LUV, paste the link back here, and the reward joins
+        <b>the same tally as your LUVdrip</b> — one REDEEM later moves both into your wallet. Each link counts once.</p>
+      <ol class="sharesteps">
+        <li><span class="sn">1</span><span>post — one tap</span>
+          <span class="row sharebtns">
+            <button class="btn" type="button" id="share-native" hidden>share…</button>
+            <a class="btn" id="share-x" data-share-task="tweet" href="https://twitter.com/intent/tweet?text=LUV%20is%20priceless%20%E2%9D%A4%201%20LUV%20%3D%3D%201%20LUV%20%E2%80%94%20a%20million%20LUV%20a%20day%20just%20for%20logging%20in.%20HOLD%20LUV%20to%20watch%20LUV%20grow%20%40shambaluv%20%23SHAMBALUV&amp;url=https%3A%2F%2Fluv.pythai.net" target="_blank" rel="noopener">𝕏 post</a>
+            <a class="btn" id="share-tg" data-share-task="post" href="https://t.me/share/url?url=https%3A%2F%2Fluv.pythai.net&amp;text=LUV%20is%20priceless%20%E2%9D%A4%201%20LUV%20%3D%3D%201%20LUV%20%E2%80%94%20a%20million%20LUV%20a%20day%20just%20for%20logging%20in.%20HOLD%20LUV%20to%20watch%20LUV%20grow%20%40shambaluv%20%23SHAMBALUV" target="_blank" rel="noopener">Telegram</a>
+            <a class="btn" id="share-card" data-share-task="post" href="card.html" target="_blank" rel="noopener">my LUV card</a>
+            <button class="btn copybtn" type="button" data-copy="LUV is priceless ❤ 1 LUV == 1 LUV — a million LUV a day just for logging in. HOLD LUV to watch LUV grow @shambaluv #SHAMBALUV https://luv.pythai.net">copy the post</button>
+          </span></li>
+        <li><span class="sn">2</span><span>paste your post's link — the form opens on the right task after you post</span></li>
+      </ol>
+      <div id="tasklist" class="tasklist"><div class="taskmsg">opening the share desk…</div></div>
+      <div class="k" style="margin-top:14px">your shares</div>
+      <div id="mysubs" class="mysubs"><div class="taskmsg">none yet — your first post starts it</div></div>
+      <p class="taskmsg">Rewards and daily limits come from the registry and are shown on each task. Paid on chain through the
+        IncentiveDistributor at REDEEM, once the distributor is funded — <a href="faq.html#drop">where that stands</a>.</p>
     </div>
     <div class="dashfoot">
       <button class="btn" id="addtoken2" type="button" hidden>add LUV to MetaMask</button>
       <button class="btn" id="logout" type="button">sign out</button>
     </div>
     <!-- ids the dashboard script still addresses from the first site, kept so nothing throws -->
-    <div class="compat" aria-hidden="true"><span id="strip"><span id="statebadge"></span><span id="luvaddr"></span><button id="copyaddr" type="button"></button><a id="explorelink" href="#"></a><button id="addtoken" type="button"></button></span><span id="claimed-count"><b id="claimed-n"></b></span><div id="tasklist"></div><div id="mysubs"></div><button id="connectbtn" type="button"></button><button id="collectword" type="button"></button><button id="collectbtn" type="button"></button><button id="loginbtn" type="button"></button></div>
+    <div class="compat" aria-hidden="true"><span id="strip"><span id="statebadge"></span><span id="luvaddr"></span><button id="copyaddr" type="button"></button><a id="explorelink" href="#"></a><button id="addtoken" type="button"></button></span><span id="claimed-count"><b id="claimed-n"></b></span><button id="connectbtn" type="button"></button><button id="collectword" type="button"></button><button id="collectbtn" type="button"></button><button id="loginbtn" type="button"></button></div>
   </div>
 </main>
 
@@ -257,7 +269,7 @@
 <script src="substrate/ethers.umd.min.js?v=6.13.4"></script>
 <script src="luvwallet.js?v=1"></script>
 <script src="substrate/luv-drip.js?v=3"></script>
-<script src="luv.app.js?v=50"></script>
+<script src="luv.app.js?v=51"></script>
 <script src="app.js?v=5"></script>
 <script src="site.js?v=14"></script>
 </body>

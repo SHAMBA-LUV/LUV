@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>LIQ LOCKER — the liquidity lock, live · SHAMBA LUV</title>
-<meta name="description" content="The SHAMBA LUV liquidity locker, live: every lock, its state (locked, matured or redeemed) and every option its beneficiary holds — read from Ethereum by your own browser. No wallet, no consent, no trust required.">
+<title>LUV cockpit: liquidity lock, price, market cap · SHAMBA LUV</title>
+<meta name="description" content="Live from Ethereum: the LUV/WETH liquidity lock and its owner options, the 1T LUV quote and how it is derived, pair reserves and market cap.">
 <style>
 /* high-contrast dark — solid grounds, near-white text, no translucency games */
 :root{
@@ -96,6 +96,14 @@ a:hover b,a:hover code,a:hover span{color:#0ecb81 !important}
 .price .u{color:var(--muted)}
 .price .d{font-family:var(--mono);font-size:.84rem;color:var(--muted)}
 .price .up{color:var(--green)} .price .dn{color:#ff7b9c}
+/* the cockpit strip: every component one tap away; each one is read from the chain when it opens */
+.deck{position:sticky;top:0;z-index:80;display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;padding:10px 12px;margin:0 0 14px;
+  background:rgba(11,7,18,.92);backdrop-filter:blur(8px);border:1px solid #2c2244;border-radius:14px}
+.deck-t{font-family:var(--mono);font-size:.72rem;letter-spacing:.24em;color:var(--green);font-weight:800;margin-right:4px}
+.deck a{font-family:var(--mono);font-size:.78rem;color:#dcd6e8;text-decoration:none;border:1px solid #2c2244;border-radius:999px;padding:6px 11px}
+.deck a.home{margin-left:auto;color:var(--gold)}
+[id]{scroll-margin-top:84px}
+@media (max-width:640px){.deck{position:static}.deck a{padding:9px 12px}.deck a.home{margin-left:0}}
 </style>
 
 <link rel="icon" href="gfx/dollar.ico" sizes="any">
@@ -103,7 +111,7 @@ a:hover b,a:hover code,a:hover span{color:#0ecb81 !important}
 <link rel="apple-touch-icon" href="gfx/dollar-180.png">
 <link rel="image_src" href="https://luv.pythai.net/gfx/og-card.png?v=2">
 <link rel="canonical" href="https://luv.pythai.net/liqlock.html">
-<meta name="keywords" content="LUV liquidity lock, liq-locker, LUV/WETH LP locked, ownerless timelock, Ethereum, proof">
+<meta name="keywords" content="LUV price, 1 trillion LUV, LUV market cap, LUV/WETH reserves, LUV liquidity lock, liq-locker, LUV/WETH LP locked, ownerless timelock, Ethereum, proof">
 <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1">
 <meta name="author" content="SHAMBA LUV">
 <meta name="theme-color" content="#0b0712">
@@ -111,8 +119,8 @@ a:hover b,a:hover code,a:hover span{color:#0ecb81 !important}
 <meta property="og:site_name" content="SHAMBA LUV">
 <meta property="og:locale" content="en_US">
 <meta property="og:url" content="https://luv.pythai.net/liqlock.html">
-<meta property="og:title" content="LIQ LOCKER — the liquidity lock, live · SHAMBA LUV">
-<meta property="og:description" content="The SHAMBA LUV liquidity locker, live: every lock, its state (locked, matured or redeemed) and every option its beneficiary holds — read from Ethereum by your own browser. No wallet, no consent, no trust required.">
+<meta property="og:title" content="LUV cockpit: liquidity lock, price, market cap · SHAMBA LUV">
+<meta property="og:description" content="Live from Ethereum: the LUV/WETH liquidity lock and its owner options, the 1T LUV quote and how it is derived, pair reserves and market cap.">
 <meta property="og:image" content="https://luv.pythai.net/gfx/og-card.png?v=2">
 <meta property="og:image:secure_url" content="https://luv.pythai.net/gfx/og-card.png?v=2">
 <meta property="og:image:type" content="image/png">
@@ -122,16 +130,22 @@ a:hover b,a:hover code,a:hover span{color:#0ecb81 !important}
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:site" content="@shambaluv">
 <meta name="twitter:creator" content="@shambaluv">
-<meta name="twitter:title" content="LIQ LOCKER — the liquidity lock, live · SHAMBA LUV">
-<meta name="twitter:description" content="The SHAMBA LUV liquidity locker, live: every lock, its state (locked, matured or redeemed) and every option its beneficiary holds — read from Ethereum by your own browser. No wallet, no consent, no trust required.">
+<meta name="twitter:title" content="LUV cockpit: liquidity lock, price, market cap · SHAMBA LUV">
+<meta name="twitter:description" content="Live from Ethereum: the LUV/WETH liquidity lock and its owner options, the 1T LUV quote and how it is derived, pair reserves and market cap.">
 <meta name="twitter:image" content="https://luv.pythai.net/gfx/og-card.png?v=2">
 <meta name="twitter:image:alt" content="SHAMBA LUV: the gold binary heart. LUV is priceless. 1 LUV == 1 LUV.">
 <link rel="me" href="https://x.com/shambaluv">
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://luv.pythai.net/"},{"@type":"ListItem","position":2,"name":"The lock","item":"https://luv.pythai.net/liqlock.html"}]},{"@type":"WebPage","url":"https://luv.pythai.net/liqlock.html","name":"The liquidity lock, live — SHAMBA LUV","isPartOf":{"@id":"https://luv.pythai.net/#site"}}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "WebApplication", "name": "LUV cockpit", "url": "https://luv.pythai.net/liqlock.html", "applicationCategory": "FinanceApplication", "operatingSystem": "any (browser)", "isAccessibleForFree": true, "description": "Live from Ethereum: the LUV/WETH liquidity lock and its owner options, the 1T LUV quote and how it is derived, pair reserves and market cap.", "publisher": {"@id": "https://luv.pythai.net/#org"}, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}}, {"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Is the SHAMBA LUV liquidity locked?", "acceptedAnswer": {"@type": "Answer", "text": "The treasury's LUV/WETH LP sits in liquidity_locker 0x111111f70cb3469B5285862d7a4e7Cb53d04f502, an ownerless, extend-only timelock with no early exit. Lock #1 matured on 2026-11-22 by plan; the LP is still in the locker and only its beneficiary can redeem or extend it. This page reads the state from Ethereum live."}}, {"@type": "Question", "name": "How is the price of one trillion LUV derived?", "acceptedAnswer": {"@type": "Answer", "text": "It is an indicative quote at a derived cross rate: LUV/ETH from the Uniswap V2 pair's reserves (including the 0.3% pool fee and the order's own price impact), multiplied by ETH/USD from three on-chain markets. The 5% LUV trade fee comes on top."}}, {"@type": "Question", "name": "How is the LUV market cap calculated?", "acceptedAnswer": {"@type": "Answer", "text": "Market capitalization = circulating supply x price: 111,111,111,111,111,111 LUV minted, minus the LUV burned, times the pair's mid price. Fully diluted valuation uses everything minted."}}, {"@type": "Question", "name": "Can anyone add liquidity and lock it?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Anyone can add ETH and LUV to the pair and keep the LP, or lock it afterwards in the same ownerless locker, redeemable at maturity by the beneficiary alone."}}]}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://luv.pythai.net/"},{"@type":"ListItem","position":2,"name":"The cockpit","item":"https://luv.pythai.net/liqlock.html"}]},{"@type":"WebPage","url":"https://luv.pythai.net/liqlock.html","name":"LUV cockpit: liquidity lock, price, market cap · SHAMBA LUV","isPartOf":{"@id":"https://luv.pythai.net/#site"}}]}</script>
 
 </head>
 <body>
 <main class="wrap">
+  <nav class="deck" aria-label="the cockpit">
+    <span class="deck-t">COCKPIT</span>
+    <a href="#proof">lock state</a><a href="#token">token · price</a><a href="#overview">overview</a><a href="#desk">beneficiary desk</a><a href="#addliq">add liquidity</a><a href="#locks">every lock</a><a href="#c-luv">contracts</a><a href="#trail">trail</a>
+    <a class="home" href="index.html">← SHAMBA LUV</a>
+  </nav>
 
   <div class="card" id="proof" data-cardshare
     data-cardshare-text="The LUV liquidity lock, live — ownerless, no early exit, its state and its options checkable by anyone. HOLD LUV to earn LUV ❤">
@@ -153,7 +167,7 @@ a:hover b,a:hover code,a:hover span{color:#0ecb81 !important}
 
   <div class="card" id="token">
     <h2>The token — SHAMBA LUV (LUV)</h2>
-    <div class="copybox"><span class="lbl">the LUV contract, Ethereum mainnet</span><code class="full">0x2711111111683B8708cb9a48cBf36a51315F8254</code><div class="row"><button type="button" class="copybtn" data-copy="0x2711111111683B8708cb9a48cBf36a51315F8254">copy address</button><a class="lk" href="https://etherscan.io/address/0x2711111111683B8708cb9a48cBf36a51315F8254#code" target="_blank" rel="noopener">verified on Etherscan</a></div></div>
+    <div class="copybox"><span class="lbl">the LUV contract, Ethereum mainnet</span><code class="full">0x2711111111683B8708cb9a48cBf36a51315F8254</code><div class="row"><button type="button" class="copybtn" data-copy="0x2711111111683B8708cb9a48cBf36a51315F8254">copy address</button><a class="lk" href="https://etherscan.io/address/0x2711111111683B8708cb9a48cBf36a51315F8254#code" target="_blank" rel="noopener">verified on Etherscan</a><a class="lk" href="https://dexscreener.com/ethereum/0x57d2085aa859a145cb107845ad03c0eaafbd8a31" target="_blank" rel="noopener">the pair on DexScreener</a></div></div>
     <div class="price" aria-live="polite">
       <span class="n" data-luv-1t>…</span><span class="d" data-luv-tick></span><span class="u">to buy one trillion LUV on Uniswap</span><span class="d" data-luv-sell></span>
       <span class="d" data-luv-mix title="LUV has no dollar market: its USD price is a cross rate, LUV/ETH from the pair times ETH/USD"></span>
@@ -312,7 +326,8 @@ a:hover b,a:hover code,a:hover span{color:#0ecb81 !important}
 <footer>
   <a href="/">SHAMBA LUV</a> · <a href="/faq.html">FAQ</a> ·
   <a href="chart.html">the price of LUV</a> · <a href="https://github.com/SHAMBA-LUV/LUV/blob/main/docs/LUV_ENGINE.md">the engine</a>
-  &nbsp;·&nbsp; 1 LUV === 1 LUV
+  &nbsp;·&nbsp; 1 LUV === 1 LUV<br>
+  built to <a href="https://github.com/cypherpunk2048/overlord" target="_blank" rel="noopener">cypherpunk2048</a>: read from the chain by your browser, no keys held, no dependencies, every transaction signed in your own wallet
 </footer>
 <script src="liqlock.js?v=6"></script>
 <script src="substrate/luv-share.js?v=9"></script>
