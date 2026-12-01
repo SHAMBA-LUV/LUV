@@ -50,9 +50,10 @@ mutation: 13/13 fixtures clean (272 verifier calls)
 | `npm run examples` | `js/run-all.mjs`: Schnorr, simulator, extractor, Fiat–Shamir, Pedersen, DLEQ, R1CS→QAP, BN254 Schnorr, note encryption | ~16 s |
 | `npm run test:evm` | compile `foundry/` with solc 0.8.24 and run every `test_*` on ethereumjs, plus JS↔Solidity interop | ~10 s |
 | `npm run mutation` | mutation-test every committed proof: each proof word, each public signal, each non-canonical alias, un-swapped G2 | ~7 s |
-| `npm test` | examples + `test:evm` + `mutation` | ~30 s |
+| `npm run parity` | differential fuzzing: SDK vs contracts for Poseidon, extDataHash, publicAmount (incl. rejections), scope (≈ 960 cases; `PARITY_N=1000` for more) | ~6 s |
+| `npm test` | examples + `test:evm` + `mutation` + `parity` | ~35 s |
 | `npm run build` | compile all circuits; run the setup for new or changed ones (unchanged circuits keep their keys); regenerate proofs and fixtures; run the attack and the must-fail checks. `FORCE=1 npm run build` redoes every ceremony | ~1 min incremental, ~8 min from scratch |
-| `npm run e2e` | the **live** flow: deploy, join, generate fresh proofs with the SDK, claim, attack, vote, then a compliant pool with an ASP, a relayer fee and a ragequit, then a hidden-amount pool where Bob finds Alice's payment by scanning encrypted events (44 checks). Needs `npm run build` first | ~14 s |
+| `npm run e2e` | the **live** flow: deploy, join, generate fresh proofs with the SDK, claim, attack, vote, then a compliant pool with an ASP, a relayer fee and a ragequit, then a hidden-amount pool where Bob finds Alice's payment by scanning encrypted events, then a seed restore and an auditor's viewing key (49 checks). Needs `npm run build` first | ~14 s |
 | `npm run scaling` | constraint counts for membership, compliant withdrawal and the join-split transaction at depths 10–32 (compile only) | ~20 s |
 | `npm run gas` | run the tests and regenerate [GAS.md](GAS.md) from the measurements | ~10 s |
 | `npm run package` | build `complete zk.zip` from git-tracked files, unpack it in a temp dir and run the tests there | ~30 s |
@@ -160,6 +161,7 @@ proven `recipient`.
 import { ZkClient } from './js/sdk/zk-client.mjs';
 const zk = await ZkClient.create();
 const me = zk.createAccount();             // me.address = { pubKey, encryptionKey }: hand THIS out
+// back up me.seed (32 bytes). zk.deriveAccount(me.seed) restores the same account on any device
 // events: commitments = [{ commitment, index, encryptedOutput }] from NewCommitment, nullifiers from NewNullifier
 
 // deposit 100 (approve the pool first; the submitter pays), encrypted to yourself
@@ -181,6 +183,10 @@ const t = await zk.proveTransaction({ leaves, inputs: notes.map(({ note }) => ({
 // withdraw 40 to `to` through a relayer charging 5
 const ext3 = { recipient: to, extAmount: -40n * E18, relayer, fee: 5n * E18, ...zk.encryptOutputs(changeOutputs) };
 ```
+
+**Viewing keys.** `const ivk = zk.incomingViewingKey(me)` gives `{ pubKey, viewingKey }` to an
+auditor. `zk.scanIncoming(ivk, commitments)` lists every note you received, with amounts. It
+cannot spend or see spent status.
 
 `ExtData` has two `bytes` fields, which makes it a dynamic ABI tuple. Use ethers/viem, or see
 `encodeTransact` in `evm/e2e.mjs` for a hand encoder.
@@ -235,6 +241,7 @@ own issuer, deploy `CredentialGate` with that issuer's Baby Jubjub public key (`
 - [ ] **Mutation-test** the production verifiers (`npm run mutation`, after regenerating fixtures).
 - [ ] **Hidden amounts:** keep `Num2Bits` on every amount and the contract's `MAX_AMOUNT` bounds.
       `build.sh`'s `txNegative` must stay unprovable.
+- [ ] **Run `npm run parity`** after changing any hash, encoding or bound on either side.
 - [ ] **Exit guarantee.** Any gate on private exit (an ASP) comes with a public exit (ragequit).
 - [ ] **Hasher.** Deploy `PoseidonT3` once and share it. Re-check the test vector on the
       target chain.

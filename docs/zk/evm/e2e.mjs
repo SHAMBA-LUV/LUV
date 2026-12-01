@@ -7,7 +7,8 @@
 //   random EOAs, an ASP builds its set from the Deposit log and flags one depositor, a relayed
 //   withdrawal pays recipient and relayer, the flagged depositor ragequits. Finally a
 //   VariablePool with HIDDEN AMOUNTS: deposit, a private Alice → Bob transfer, a relayed
-//   withdrawal, a theft attempt and a replay.
+//   withdrawal, a theft attempt and a replay — with notes encrypted to their receivers and found
+//   by wallet scanning. Last, a wallet restored from its seed and an auditor's viewing key.
 //
 // Run (from docs/zk):  npm run build   (once — needs circom/build/membership_final.zkey)
 //                      npm run e2e
@@ -18,7 +19,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { poseidonContract } from 'circomlibjs';
 import { createContractAddress } from '@ethereumjs/util';
-import { compile, freshVM, deploy, call, encodeCall, decodeUint, eventsOf, address, common, DEPLOYER } from './lib.mjs';
+import { compile, freshVM, deploy, call, encodeCall, decodeUint, eventsOf, address, common, DEPLOYER, word, encodeExtDataTuple } from './lib.mjs';
 import { ZkClient, deriveScope, artifacts } from '../js/sdk/zk-client.mjs';
 
 const files = artifacts('membership');
@@ -236,18 +237,10 @@ function ingest(rawLogs) {
   }
   for (const e of eventsOf(rawLogs, 'NewNullifier(uint256)')) chain.nullifiers.add(e.topics[1]);
 }
-// transact((Proof),(ExtData)) — ExtData has two `bytes`, so it is a DYNAMIC tuple: encode by hand
+// transact((Proof),(ExtData)): the Proof tuple is static (15 words inline); ExtData is dynamic (offset)
 function encodeTransact(p, ext) {
-  const id = C.vpool.evm.methodIdentifiers[TRANSACT];
-  const w = (v) => BigInt.asUintN(256, BigInt(v)).toString(16).padStart(64, '0');
-  const proofWords = [p.a, p.b, p.c, p.root, p.publicAmount, p.extDataHash, p.nullifiers, p.commitments].flat(Infinity).map(w).join('');
-  const bytesTail = (hex) => { const h = hex.replace(/^0x/, ''); const n = h.length / 2; return w(n) + h.padEnd(Math.ceil(n / 32) * 64, '0'); };
-  const t1 = bytesTail(ext.encryptedOutput1 ?? '0x'), t2 = bytesTail(ext.encryptedOutput2 ?? '0x');
-  const extHead = [BigInt(ext.recipient ?? 0n), ext.extAmount ?? 0n, BigInt(ext.relayer ?? 0n), ext.fee ?? 0n].map(w).join('')
-    + w(6 * 32) + w(6 * 32 + t1.length / 2);
-  // args: (static Proof: 15 words inline), (dynamic ExtData: offset = everything before it)
-  const headBytes = proofWords.length / 2 + 32;
-  return '0x' + id + proofWords + w(headBytes) + extHead + t1 + t2;
+  const proofWords = [p.a, p.b, p.c, p.root, p.publicAmount, p.extDataHash, p.nullifiers, p.commitments].flat(Infinity).map(word).join('');
+  return '0x' + C.vpool.evm.methodIdentifiers[TRANSACT] + proofWords + word(proofWords.length / 2 + 32) + encodeExtDataTuple(ext);
 }
 async function transact(p, ext, from) {
   const r = await call(vm, vpool, encodeTransact(p, ext), address(from));
@@ -305,6 +298,21 @@ ok(finalA === 30n * E18 && finalB === 25n * E18 && (await bal(vpool.toString()))
   'wallet balances from events: Alice 30, Bob 25 — exactly what the pool holds (55)');
 const r17 = await transact(t3, ext3, relayerEOA);
 ok(!r17.ok && decodeRevert(r17.ret).startsWith('NullifierUsed'), 'replaying the withdrawal → NullifierUsed');
+
+// ── 9. one-seed backup and an incoming viewing key ──────────────────────────
+console.log('9. Bob restores his wallet from a 32-byte seed; an auditor gets a view-only key');
+const restored = zk.deriveAccount(bobAcct.seed);           // new device, nothing but the seed
+ok(restored.pubKey === bobAcct.pubKey && restored.address.encryptionKey === bobAcct.address.encryptionKey,
+  'seed → the same shielded address (spending key and encryption key both re-derived)');
+ok(zk.scan(restored, chain.commitments, chain.nullifiers).balance === 25n * E18, 'restored wallet re-scans the chain: balance 25');
+
+const ivk = zk.incomingViewingKey(bobAcct);               // handed to an auditor
+const audit = zk.scanIncoming(ivk, chain.commitments);
+ok(audit.notes.length === 2 && audit.received === 95n * E18,
+  'auditor with the viewing key sees both notes Bob received: 70 from Alice + 25 change = 95');
+ok(!('privKey' in ivk) && !('seed' in ivk), 'the viewing key carries no spending key: it can see, not spend');
+ok(zk.scanIncoming({ pubKey: aliceAcct.pubKey, viewingKey: ivk.viewingKey }, chain.commitments).received === 0n,
+  "Bob's viewing key reveals nothing about Alice's notes");
 
 console.log(`\n${failed ? `${failed} check(s) FAILED` : 'e2e: all checks passed'}`);
 process.exit(failed ? 1 : 0); // snarkjs keeps worker threads alive; exit explicitly

@@ -301,7 +301,24 @@ mutant must return `false` or revert. Mutation calls get a 5M gas limit, because
 precompiles consume all forwarded gas. Current result: 13/13 fixtures clean, 259 of 259
 mutants rejected (272 calls including the originals). It runs as part of `npm test`.
 
-### 6.2 Live flow: `evm/e2e.mjs` + `js/sdk/zk-client.mjs`
+### 6.2 Differential fuzzing: `evm/parity.mjs`
+
+The same inputs go through the SDK and the deployed contracts, and the results must be
+identical, including identical rejections:
+- **Poseidon(2)** (49 edge pairs from {0, 1, 2, r−1, r−2, 2¹²⁸, 2²⁵³}, plus random) vs `PoseidonT3`.
+- **Poseidon(1)** vs `PoseidonT2`.
+- **`extDataHash`**: random recipients and relayers; signed amounts including ±(2¹²⁰−1) and
+  values near ±2²⁴⁷; ciphertexts of 0/1/31/32/33/124/200 bytes. Checked against
+  `VariablePool.extDataHashOf`, plus a control that a 1-wei change is detected.
+- **`publicAmount`**: an 11 × 5 grid of boundary amounts and fees (±2¹²⁰ ± 1, ±2²⁵⁵, 2²⁵⁶−1),
+  plus random values, vs `publicAmountOf`. `AmountTooLarge` on-chain must mean a throw in the
+  SDK, and vice versa.
+- **Scope**: `deriveScope` vs `ZkAirdrop.boundScope` for rounds 0, 1, 2²⁵⁶−1 and random.
+
+`PARITY_N` sets the random sample size (default 200, about 960 cases in total). Writing this test
+led to a fix: the SDK's `publicAmount` now enforces the contract's 2¹²⁰ bounds.
+
+### 6.3 Live flow: `evm/e2e.mjs` + `js/sdk/zk-client.mjs`
 
 Nothing is a fixture. The script deploys Poseidon (circomlibjs bytecode), `ZkGroup`,
 `MembershipVerifier`, a token and `ZkAirdrop` at a **predicted** address
@@ -319,17 +336,23 @@ address. A relayer re-encrypting Bob's note to Eve is rejected (`InvalidExtData`
 finds the payment from events alone, Eve finds nothing, a decoy ciphertext is ignored, and spent
 notes drop out via `NewNullifier`. Bob withdraws through a relayer; a recipient swap and a
 replay are rejected. The final wallet balances (30 + 25) equal the pool's holdings. That makes
-44 checks in all. The script ABI-encodes the dynamic `ExtData` tuple by hand. It needs the zkeys and
+Section 9 re-derives Bob's account from his 32-byte seed (same address, balance recovered by
+re-scanning) and hands an auditor his incoming viewing key, which reveals both notes Bob received
+(95 in total), carries no spending key, and reveals nothing about Alice. That makes 49 checks in
+all. `ExtData` is encoded with `encodeExtDataTuple` from `evm/lib.mjs`. It needs the zkeys and
 WASMs of `membership`, `compliant_withdraw` and `transaction` from the **same build** as the
 committed verifiers, and exits 2 with a hint if they are missing.
 
 SDK surface: `ZkClient.create()`, `createIdentity()`, `hash()`, `nullifier()`, `buildTree()`,
 `membershipInput()`, `proveMembership()`, `compliantWithdrawInput()`, `proveCompliantWithdraw()`,
-`createKeypair()`, `createAccount()` (keys + encryption key + shielded address), `createNote()`,
+`createKeypair()`, `createAccount()` (random seed → `deriveAccount`), `deriveAccount(seed)` (HKDF:
+spending key + X25519 encryption key + shielded address), `incomingViewingKey()`,
+`scanIncoming()`, `createNote()`,
 `noteNullifier()`, `encryptOutputs()`, `scan()` (decrypt → re-check against the commitment → drop
 spent), `transactionInput()` (checks key ownership and conservation before proving),
 `proveTransaction()`, `verify()`, plus `deriveScope()`, `extDataHash()`, `publicAmount()`,
-`MAX_AMOUNT`, `createEncryptionKey()`, `encryptNote()`, `decryptNote()`, `toSolidity()`,
+`MAX_AMOUNT`, `createEncryptionKey(raw?)`, `encryptNote()`, `decryptNote()`, `exportViewingKey()`,
+`importViewingKey()`, `toSolidity()`,
 `artifacts()`.
 
 The tests use **no cheatcodes**. `Actor` contracts provide distinct `msg.sender`s,
@@ -350,7 +373,7 @@ failure.
 | `ZkGroup` open mode | Sybil-prone. Use a registrar or a gated `join` |
 | `scope` values | fixed constants in the fixture tests (same proofs under any deployer). `ScopeLib` + `ZkAirdrop.boundScope` give the bound form, exercised live by `e2e.mjs`. The pools and `ZkVote` take the scope as a parameter: pass a bound one |
 | `ShieldedPool` | no relayer fee, no compliance layer. Depth 10 = 1,024 notes. Teaching only |
-| `VariablePool` | note encryption is an educational X25519 + ChaCha20-Poly1305 construction, with the encryption key separate from the spending key (production: derive both from one seed, use an audited scheme). No compliance layer. Depth 10 = 512 transactions. Teaching only |
+| `VariablePool` | note encryption is an educational X25519 + ChaCha20-Poly1305 construction (production: an audited scheme). Both keys derive from one seed. The incoming viewing key cannot see spent status, because there is no separate nullifier key. No compliance layer. Depth 10 = 512 transactions. Teaching only |
 | `CompliantPool` | a single ASP (`IRootSource`). Depositor addresses are logged for the ASP. Ragequit reveals the note secret, so a secret must serve one note only. Teaching only |
 | `ZkVote` | anonymity without receipt-freeness (see MACI) |
 | `CredentialGate` | `currentYear` is a constructor constant. Issuer key is a published demo key |
@@ -375,6 +398,6 @@ docs/zk/
 │   │              CredentialGate · KeyRegistry · BN254 · ScopeLib · CubeGate · AgeGate⚠
 │   │              interfaces/ (IMembershipVerifier, IRootSource) · generated/PoseidonT3, PoseidonT2 · verifiers/ (8)
 │   └── test/      ZkTest (base) · 11 suites · fixtures/ (13 proofs + ZkConstants)
-├── evm/           run-tests.mjs · mutation.mjs · e2e.mjs · lib.mjs
+├── evm/           run-tests.mjs · mutation.mjs · parity.mjs · e2e.mjs · lib.mjs
 └── scripts/package.sh       → complete zk.zip (self-tested)
 ```

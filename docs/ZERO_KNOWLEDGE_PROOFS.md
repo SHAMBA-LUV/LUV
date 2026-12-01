@@ -9,8 +9,8 @@
 
 ```bash
 node docs/zk/js/run-all.mjs                 # Node ≥ 18, zero dependencies: 9 protocol examples (~16 s)
-cd docs/zk && npm install && npm test       # + compile all .sol, run 88 tests on a real EVM, mutation-test every proof
-npm run build && npm run e2e                # + a live flow: fresh identities, fresh proofs, bound scope (44 checks)
+cd docs/zk && npm install && npm test       # + compile all .sol, 88 EVM tests, mutation-test every proof, fuzz SDK vs contracts
+npm run build && npm run e2e                # + a live flow: fresh identities, fresh proofs, bound scope (49 checks)
 ```
 
 The JavaScript examples use only `BigInt` and `node:crypto`. The library
@@ -40,7 +40,7 @@ don't need Foundry installed to check them.
 9. [Building a real SNARK: Circom → snarkjs → Solidity → Foundry](#9-building-a-real-snark-circom--snarkjs--solidity--foundry)
 10. [Advanced use cases: anonymous airdrop, on-chain group, voting, key registry, private credentials, shielded, compliant and variable-amount pools](#10-advanced-use-cases)
 11. [Choosing a proof system](#11-choosing-a-proof-system)
-12. [Security checklist, including a live under-constrained circuit attack](#12-security-checklist)
+12. [Security: a live under-constrained circuit attack, mutation testing, differential fuzzing, checklist](#12-security-checklist)
 13. [Complete reference](#13-complete-reference)
 
 ---
@@ -506,7 +506,10 @@ const p = await zk.proveMembership({ secret: me.secret, leaves, message: BigInt(
   ✓ Eve scans the same events: balance 0, learns nothing
   ✓ a decoy ciphertext promising Bob 1,000,000 is ignored: it does not match its commitment
   ✓ wallet balances from events: Alice 30, Bob 25 — exactly what the pool holds (55)
-e2e: all checks passed          (44 checks)
+9. Bob restores his wallet from a 32-byte seed; an auditor gets a view-only key
+  ✓ restored wallet re-scans the chain: balance 25
+  ✓ auditor with the viewing key sees both notes Bob received: 70 from Alice + 25 change = 95
+e2e: all checks passed          (49 checks)
 ```
 
 Two things only this run can show. First, the **scope is bound to the deployment**:
@@ -550,7 +553,7 @@ test/VariablePool.t.sol:VariablePoolTest       12 passed   (deposit ≈ 796k · 
 test/ProofSystems.t.sol:ProofSystemsTest        4 passed   (Groth16 198k · PLONK ≈270k · FFLONK 193k)
 test/CubeGate.t.sol:CubeGateTest                6 passed
 interop: JS prover → KeyRegistry                2 passed
-88 passed, 0 failed                             (+ 272 mutation checks, + 44 live checks in `npm run e2e`)
+88 passed, 0 failed                             (+ 272 mutation checks, ≈ 960 SDK↔contract parity cases, + 49 live checks)
 ```
 
 ### 10.1 One circuit, many applications: `membership.circom`
@@ -998,9 +1001,22 @@ The ciphertexts are inside `extDataHash`, and that matters. Otherwise a relayer 
 Bob's note to someone else, so the payment lands but Bob never finds it.
 `test_relayerCannotSwapEncryptedNotes` and the live run both show this is rejected.
 
+**One seed, and a key that can see but not spend.** `zk.deriveAccount(seed)` derives both
+keys from one 32-byte seed with HKDF-SHA256, using separate labels. The spending key comes from
+64 bytes reduced mod r (no bias), the encryption key from 32 bytes as an X25519 key. Backing up
+the seed restores everything: the live run (§9.5, section 9) re-derives Bob's account on a "new
+device" and recovers his balance by re-scanning.
+
+Because the two keys are independent, the encryption half can be handed out on its own as an
+**incoming viewing key**: `zk.incomingViewingKey(account)` → `zk.scanIncoming(ivk, events)`. An
+auditor or accountant then sees every note Bob received, amounts included (70 from Alice plus 25
+change in the live run). They can't spend, and they can't even tell which notes are spent,
+because `nullifier = Poseidon(commitment, privKey)` needs the spending key. That boundary is a
+design choice. Zcash splits off a separate *nullifier key* so it can also offer full viewing
+keys. Doing that here would change the circuit.
+
 > Still open: there is no compliance layer here (§10.8's association set applies the same way,
-> at withdrawal), and the encryption key is separate from the spending key. Production wallets
-> derive both from one seed.
+> at withdrawal).
 
 ### 10.10 More advanced patterns (with reference implementations)
 
@@ -1125,7 +1141,32 @@ Note what it *cannot* catch. `AgeForgedProof` passes too, because it is a perfec
 of a false statement. Mutation testing checks the **verifier**. Only constraint review checks
 the **circuit** (§12.1).
 
-### 12.3 Checklist
+### 12.3 Differential fuzzing: the SDK against the contracts
+
+File: [`evm/parity.mjs`](zk/evm/parity.mjs) (part of `npm test`)
+
+Several values are computed twice: once in the client, to build the proof, and once in the
+contract, to check it. If the two ever disagree, honest users get proofs that fail on-chain, or
+a contract checks a statement the user never meant. So the same random and edge-case inputs go
+through both, and the results must be identical, **including identical rejections**:
+
+```
+  ✓ Poseidon(2): SDK vs PoseidonT3 contract        249/249 identical
+  ✓ Poseidon(1): SDK vs PoseidonT2 contract        203/203 identical
+  ✓ extDataHash: SDK vs VariablePool.extDataHashOf 200/200 identical
+  ✓ control: a 1-wei change is detected (not vacuous) 1/1
+  ✓ publicAmount: SDK vs contract (171 rejected by both) 255/255 identical
+  ✓ scope: SDK deriveScope vs ZkAirdrop.boundScope 53/53 identical
+```
+
+Edge cases include 0, 1, r − 1 and 2²⁵³ for Poseidon; empty, 31-, 32- and 33-byte ciphertexts
+and negative amounts for the external-data hash; and ±2¹²⁰ (just inside and just outside the
+range) and 2²⁵⁶ − 1 for the public amount. Writing this test led to a fix: the SDK's
+`publicAmount` didn't enforce the contract's 2¹²⁰ bound, so a wallet could build a proof the
+contract would always reject. Now both refuse the same inputs. The control line checks that the
+comparison can actually fail.
+
+### 12.4 Checklist
 
 Most real-world ZK failures come from the bug classes below. The
 [0xPARC zk-bug-tracker](https://github.com/0xPARC/zk-bug-tracker) catalogues incidents for each.
@@ -1186,6 +1227,8 @@ Most real-world ZK failures come from the bug classes below. The
 - [ ] **Balance equations are range-checked.** Any `Σ in = Σ out` over a field needs every
       amount bounded (`Num2Bits`) and public amounts bounded on-chain, or "negative" notes
       mint money (§10.9, `txNegative`).
+- [ ] Every value computed on both sides (hashes, scopes, public amounts) is **differentially
+      fuzzed**, client against contract, including the inputs both must reject (§12.3).
 - [ ] Every verifier is mutation-tested: each proof word, each public signal, and each
       non-canonical alias must be rejected (§12.2).
 - [ ] Funds can always leave. A compliance gate on *private* exit needs a public exit
@@ -1252,8 +1295,9 @@ Most real-world ZK failures come from the bug classes below. The
 | [`CubeGate.t.sol`](zk/foundry/test/CubeGate.t.sol) · [`ZkAirdrop.t.sol`](zk/foundry/test/ZkAirdrop.t.sol) · [`ZkGroup.t.sol`](zk/foundry/test/ZkGroup.t.sol) · [`ZkVote.t.sol`](zk/foundry/test/ZkVote.t.sol) · [`KeyRegistry.t.sol`](zk/foundry/test/KeyRegistry.t.sol) · [`Credential.t.sol`](zk/foundry/test/Credential.t.sol) · [`UnderConstrained.t.sol`](zk/foundry/test/UnderConstrained.t.sol) · [`ProofSystems.t.sol`](zk/foundry/test/ProofSystems.t.sol) · [`ShieldedPool.t.sol`](zk/foundry/test/ShieldedPool.t.sol) · [`CompliantPool.t.sol`](zk/foundry/test/CompliantPool.t.sol) · [`VariablePool.t.sol`](zk/foundry/test/VariablePool.t.sol) | valid proofs, tampering, replay, front-running, double use, scope separation, on-chain/off-chain root equality, the forged-proof attack, credential binding, and a three-system gas comparison |
 | [`fixtures/`](zk/foundry/test/fixtures/) | generated real proofs (Groth16, PLONK, FFLONK) and `ZkConstants.sol` (group members, issuer key) |
 | [`docs/zk/evm/run-tests.mjs`](zk/evm/run-tests.mjs) | forge-style runner on ethereumjs, plus a JS ↔ Solidity interop check and the `GAS.md` writer |
-| [`docs/zk/evm/e2e.mjs`](zk/evm/e2e.mjs) | the live flow: deploy, join, fresh proofs, claims, attacks, a vote, a compliant pool with ragequit, a variable pool with encrypted notes and wallet scanning (44 checks) |
+| [`docs/zk/evm/e2e.mjs`](zk/evm/e2e.mjs) | the live flow: deploy, join, fresh proofs, claims, attacks, a vote, a compliant pool with ragequit, a variable pool with encrypted notes and wallet scanning, seed restore and a viewing key (49 checks) |
 | [`docs/zk/evm/mutation.mjs`](zk/evm/mutation.mjs) | mutation-tests every committed proof against its verifier (13 fixtures, 272 calls) |
+| [`docs/zk/evm/parity.mjs`](zk/evm/parity.mjs) | differential fuzzing: SDK vs contracts for Poseidon(1)/(2), extDataHash, publicAmount (incl. rejections), scope |
 | [`docs/zk/circom/scaling.sh`](zk/circom/scaling.sh) | constraint counts vs Merkle depth (`npm run scaling`) |
 | [`docs/zk/evm/lib.mjs`](zk/evm/lib.mjs) | shared compile / EVM / ABI helpers |
 | [`contracts/ShambaLuvAirdrop.sol`](../contracts/ShambaLuvAirdrop.sol) | the signature-gated airdrop that §10.2 contrasts with `ZkAirdrop` |

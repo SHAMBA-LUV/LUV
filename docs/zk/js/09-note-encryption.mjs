@@ -9,7 +9,7 @@
 // Run: node docs/zk/js/09-note-encryption.mjs
 
 import assert from 'node:assert/strict';
-import { createEncryptionKey, encryptNote, decryptNote } from './sdk/note-crypto.mjs';
+import { createEncryptionKey, encryptNote, decryptNote, exportViewingKey, importViewingKey } from './sdk/note-crypto.mjs';
 
 const bob = createEncryptionKey();     // Bob publishes bob.publicKey (32 bytes)
 const eve = createEncryptionKey();     // an eavesdropper scanning the same events
@@ -33,4 +33,14 @@ const again = encryptNote(note, bob.publicKey);
 assert.notEqual(again, ct);
 assert.notEqual(again.slice(0, 66), ct.slice(0, 66));
 console.log('✓ two payments of the same note to Bob look unrelated (fresh ephemeral key each time)');
+
+// keys from a seed: the same 32 bytes always give the same key (one backup restores the wallet)
+const seed = Buffer.alloc(32, 7);
+assert.equal(createEncryptionKey(seed).publicKey, createEncryptionKey(seed).publicKey);
+console.log('✓ an encryption key derived from a seed is reproducible (restore from backup)');
+
+// the raw private key exported as hex is an INCOMING VIEWING KEY: an auditor can decrypt with it
+const vk = exportViewingKey(bob.privateKey);
+assert.deepEqual(decryptNote(ct, importViewingKey(vk)), note);
+console.log('✓ exported viewing key decrypts Bob\'s notes (it cannot spend: spending needs a different key)');
 console.log('  (the pool binds ciphertexts into extDataHash, so a relayer cannot replace them)');

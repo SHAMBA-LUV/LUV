@@ -37,6 +37,17 @@ export function encodeCall(contract, signature, args = []) {
 }
 export const decodeUint = (ret, i = 0) => BigInt('0x' + ret.slice(2 + 64 * i, 66 + 64 * i));
 
+/**
+ * ABI-encode VariablePool.ExtData (address, int256, address, uint256, bytes, bytes) as a tuple
+ * body (no outer offset). It contains `bytes`, so it is DYNAMIC: 4 static words, 2 offsets, 2 tails.
+ */
+export function encodeExtDataTuple(ext) {
+  const tail = (hex = '0x') => { const h = hex.replace(/^0x/, ''); const n = h.length / 2; return word(n) + h.padEnd(Math.ceil(n / 32) * 64, '0'); };
+  const t1 = tail(ext.encryptedOutput1), t2 = tail(ext.encryptedOutput2);
+  return [ext.recipient ?? 0n, ext.extAmount ?? 0n, ext.relayer ?? 0n, ext.fee ?? 0n].map(word).join('')
+    + word(6 * 32) + word(6 * 32 + t1.length / 2) + t1 + t2;
+}
+
 // ── compile ─────────────────────────────────────────────────────────────────
 const walk = (d) => readdirSync(d).flatMap((f) => (statSync(join(d, f)).isDirectory() ? walk(join(d, f)) : [join(d, f)]));
 

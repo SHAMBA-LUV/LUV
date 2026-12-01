@@ -21,14 +21,24 @@ const INFO = Buffer.from('LUV-ZK-GUIDE/note-encryption/v1');
 const b64u = (buf) => Buffer.from(buf).toString('base64url');
 const word = (v) => Buffer.from(BigInt(v).toString(16).padStart(64, '0'), 'hex');
 
-/** A fresh X25519 key pair; `publicKey` (32 bytes, hex) is what senders encrypt to. */
-export function createEncryptionKey() {
-  const { publicKey, privateKey } = generateKeyPairSync('x25519');
-  return {
-    publicKey: '0x' + Buffer.from(publicKey.export({ format: 'jwk' }).x, 'base64url').toString('hex'),
-    privateKey, // a KeyObject; never leaves the wallet
-  };
+// PKCS#8 DER header for a raw 32-byte X25519 private key (RFC 8410)
+const X25519_PKCS8 = Buffer.from('302e020100300506032b656e04220420', 'hex');
+const toPub = (privateKey) => '0x' + Buffer.from(createPublicKey(privateKey).export({ format: 'jwk' }).x, 'base64url').toString('hex');
+
+/**
+ * An X25519 key pair; `publicKey` (32 bytes, hex) is what senders encrypt to.
+ * Pass `raw` (32 bytes) to derive it deterministically — e.g. from a wallet seed — otherwise random.
+ */
+export function createEncryptionKey(raw) {
+  const privateKey = raw
+    ? createPrivateKey({ key: Buffer.concat([X25519_PKCS8, Buffer.from(raw)]), format: 'der', type: 'pkcs8' })
+    : generateKeyPairSync('x25519').privateKey;
+  return { publicKey: toPub(privateKey), privateKey }; // privateKey: a KeyObject, never leaves the wallet
 }
+
+/** The raw private key as hex — this IS the incoming viewing key (decrypts, cannot spend). */
+export const exportViewingKey = (privateKey) => '0x' + Buffer.from(privateKey.export({ format: 'jwk' }).d, 'base64url').toString('hex');
+export const importViewingKey = (hex) => createEncryptionKey(Buffer.from(hex.replace(/^0x/, ''), 'hex')).privateKey;
 
 const pubFromHex = (hex) => createPublicKey({ key: { kty: 'OKP', crv: 'X25519', x: b64u(Buffer.from(hex.replace(/^0x/, ''), 'hex')) }, format: 'jwk' });
 

@@ -17,14 +17,14 @@
 // EDUCATIONAL: in a browser, load the same .wasm/.zkey over HTTPS and run snarkjs in a worker;
 // never send `secret` anywhere.
 
-import { randomBytes } from 'node:crypto';
+import { randomBytes, hkdfSync } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildPoseidon } from 'circomlibjs';
 import { keccak_256 } from '@noble/hashes/sha3.js';
 import * as snarkjs from 'snarkjs';
-import { createEncryptionKey, encryptNote, decryptNote } from './note-crypto.mjs';
-export { createEncryptionKey, encryptNote, decryptNote };
+import { createEncryptionKey, encryptNote, decryptNote, exportViewingKey, importViewingKey } from './note-crypto.mjs';
+export { createEncryptionKey, encryptNote, decryptNote, exportViewingKey, importViewingKey };
 
 export const FIELD = 21888242871839275222246405745257275088548364400416034343698204186575808495617n;
 export const DEPTH = 10; // must match Membership(10) and ZkGroup.DEPTH
@@ -53,8 +53,16 @@ export function extDataHash({ recipient = 0n, extAmount = 0n, relayer = 0n, fee 
   return BigInt('0x' + Buffer.from(keccak_256(packed)).toString('hex')) % FIELD;
 }
 
-/** extAmount − fee as a field element (negative ⇒ FIELD − |x|), exactly as the contract computes it */
-export const publicAmount = (extAmount, fee) => ((BigInt(extAmount) - BigInt(fee)) % FIELD + FIELD) % FIELD;
+/**
+ * extAmount − fee as a field element (negative ⇒ FIELD − |x|), exactly as VariablePool.publicAmountOf,
+ * including its bounds: |extAmount| < 2^120 and fee < 2^120, else it throws (the contract reverts
+ * AmountTooLarge). evm/parity.mjs fuzzes this against the contract.
+ */
+export function publicAmount(extAmount, fee) {
+  extAmount = BigInt(extAmount); fee = BigInt(fee);
+  if (fee < 0n || fee >= MAX_AMOUNT || extAmount >= MAX_AMOUNT || extAmount <= -MAX_AMOUNT) throw new Error('AmountTooLarge');
+  return ((extAmount - fee) % FIELD + FIELD) % FIELD;
+}
 
 /** ScopeLib.derive, off-chain: keccak256(abi.encode(chainId, app, round)) mod FIELD */
 export function deriveScope(chainId, app, round) {
@@ -191,10 +199,46 @@ export class ZkClient {
    * A full wallet account: spending key pair + encryption key. Its SHIELDED ADDRESS
    * `{ pubKey, encryptionKey }` is what you hand out to get paid.
    */
-  createAccount(privKey) {
-    const k = this.createKeypair(privKey);
-    const enc = createEncryptionKey();
-    return { ...k, encryption: enc, address: { pubKey: k.pubKey, encryptionKey: enc.publicKey } };
+  createAccount() {
+    return this.deriveAccount(randomBytes(32));
+  }
+
+  /**
+   * Derive a whole account from ONE 32-byte seed — back up the seed, restore everything:
+   *   spending privKey = HKDF-SHA256(seed, info "…/spend/v1", 64 bytes) mod FIELD   (64 bytes: no modulo bias)
+   *   encryption key   = HKDF-SHA256(seed, info "…/view/v1", 32 bytes) as an X25519 private key
+   * The two are independent, so the encryption half can be shared as a viewing key (below).
+   */
+  deriveAccount(seed) {
+    seed = Buffer.from(typeof seed === 'string' ? seed.replace(/^0x/, '') : seed, typeof seed === 'string' ? 'hex' : undefined);
+    if (seed.length !== 32) throw new Error('seed must be 32 bytes');
+    const okm = (info, n) => Buffer.from(hkdfSync('sha256', seed, Buffer.alloc(0), Buffer.from(`LUV-ZK-GUIDE/${info}/v1`), n));
+    const k = this.createKeypair(BigInt('0x' + okm('spend', 64).toString('hex')) % FIELD);
+    const enc = createEncryptionKey(okm('view', 32));
+    return { seed: '0x' + seed.toString('hex'), ...k, encryption: enc, address: { pubKey: k.pubKey, encryptionKey: enc.publicKey } };
+  }
+
+  /**
+   * An INCOMING VIEWING KEY: lets an auditor, accountant or tax tool see every note this account
+   * RECEIVED (amounts included) — but not spend, and not tell which notes are spent, because
+   * nullifier = Poseidon(commitment, privKey) needs the spending key. (Zcash separates a nullifier
+   * key from spend authority to offer "full" viewing keys; this circuit doesn't.)
+   */
+  incomingViewingKey(account) {
+    return { pubKey: account.pubKey, viewingKey: exportViewingKey(account.encryption.privateKey) };
+  }
+
+  /** Auditor-side scan with an incoming viewing key → { notes: [{ amount, index, commitment }], received } */
+  scanIncoming({ pubKey, viewingKey }, commitments) {
+    const key = importViewingKey(viewingKey);
+    const notes = [];
+    for (const { commitment, index, encryptedOutput } of commitments) {
+      if (!encryptedOutput || encryptedOutput === '0x') continue;
+      const d = decryptNote(encryptedOutput, key);
+      if (!d || this.hash(d.amount, pubKey, d.blinding) !== BigInt(commitment)) continue;
+      notes.push({ amount: d.amount, index, commitment: BigInt(commitment) });
+    }
+    return { notes, received: notes.reduce((t, n) => t + n.amount, 0n) };
   }
 
   /** Encrypt each output note to its receiver's address → { encryptedOutput1, encryptedOutput2 }. */
