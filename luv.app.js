@@ -350,7 +350,7 @@
     // the headline is the real figure: the day's shares at the best award that can be paid
     const best = tasks.filter((a) => !a.held).reduce((m, a) => (big(a.reward) > m ? big(a.reward) : m), 0n);
     const day = best * BigInt(total) / WEI;
-    if (day > 0n) text('sharehead', 'Earn ' + (day === 10n ** 12n ? '1 trillion' : day.toLocaleString('en-US')) + ' LUV a day');
+    if (day > 0n && !tasks.some((a) => a.held)) text('sharehead', 'Earn ' + (day === 10n ** 12n ? '1 trillion' : day.toLocaleString('en-US')) + ' LUV a day');
     if (!tasks.length) { list.replaceChildren(make('p', 'taskmsg', 'No share rewards are open right now.')); return; }
     list.replaceChildren(...tasks.map((a) => {
       const [title, prompt] = TASK[a.name] || [a.name, 'Link to it'];
