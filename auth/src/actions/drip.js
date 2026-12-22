@@ -42,6 +42,7 @@ const ethers = require('../ethers');
 const { config } = require('../config');
 const { getVoucherSigner } = require('../signer-vault');
 const db = require('../db');
+const settings = require('../settings');
 
 const DAY_MS = 86_400_000n;
 const DAY_SEC = 86400;
@@ -61,7 +62,22 @@ const DIST_ABI = [
   'function isRedeemed(bytes32 redemptionId) view returns (bool)',
   'function maxRewardPerTx() view returns (uint256)',
   'function redeemBudgetRemaining() view returns (uint256)',
+  'function paused() view returns (bool)',
+  'function signer() view returns (address)',
+  'function tokenBalance(address token) view returns (uint256)',
+  // named, so a refusal can be explained instead of guessed from its text
+  'error IsPaused()', 'error TransferFailed()', 'error WrongSigner()', 'error UnknownAsset()',
+  'error RedeemBudgetExhausted()', 'error ExceedsMaxReward()', 'error AlreadyRedeemed()', 'error Expired()',
 ];
+
+/** Why the contract refused a redeem, as one of the errors the page can explain. */
+function refusal(err) {
+  const name = (err && err.revert && err.revert.name) || '';
+  if (name === 'TransferFailed') return 'unfunded';
+  if (name === 'RedeemBudgetExhausted') return 'budget_spent';
+  if (['IsPaused', 'WrongSigner', 'UnknownAsset'].includes(name)) return 'redeem_not_open';
+  return 'redeem_failed';
+}
 
 let _provider = null;
 function provider() {
@@ -102,19 +118,16 @@ async function dailyWei() { return (await chainRate()).wei; }
 async function dripToken() { return (await chainRate()).token || config.luvTokenAddress; }
 
 /**
- * THE SEASON — the published offer has an end, so the ledger has one.
+ * THE END DATE (optional; the drip is ongoing by default).
  *
- * "Log in daily to collect a million LUV for the next 100 days" (operator, 2026-08-12). After
- * `DRIP_SEASON_END` no login arms a new million. A window already armed RUNS ITS FULL 24
- * HOURS — the login that opened it happened inside the season, and that login is what the
- * offer was made to.
- *
- * WE HONOUR ALL DRIPS. The season bounds EARNING and nothing else: every accrued tally stays
- * exactly where it is, redeemable for as long as the rail exists, self-paid or on the LUVbus.
- * Nothing expires, nothing is swept, nothing needs claiming before a deadline.
+ * With one set, no login after it arms a new million. A window already armed runs its full 24
+ * hours, and every accrued tally stays exactly where it is, redeemable. It bounds EARNING only.
  */
-function seasonEnd() { return config.dripSeasonEnd || 0; }
+function seasonEnd() { return settings.current().drip_season_end || 0; }
 function seasonOver(nowSec) { const e = seasonEnd(); return e !== 0 && (nowSec || Math.floor(Date.now() / 1000)) >= e; }
+
+/** Only social sign-ins drip. A wallet is free to make by the thousand, so it cannot be the unit. */
+function isSocial(identityKey) { return !identityKey.startsWith('metamask:'); }
 
 /**
  * Does the configured distributor carry the REDEEM rail? A deployment made before the drip has
@@ -135,6 +148,59 @@ async function railPresent() {
     _rail = { at: Date.now(), ok: false };
   }
   return _rail.ok;
+}
+
+/** What the distributor can pay right now. Cached 20s; `known: false` when the chain can't be read. */
+let _pay = { at: 0, v: null };
+async function payState() {
+  if (_pay.v && Date.now() - _pay.at < 20_000) return _pay.v;
+  let v = { present: await railPresent(), known: false };
+  if (v.present) {
+    try {
+      const d = distributor();
+      const token = await dripToken();
+      const [paused, signer, balance, maxPerTx, budgetLeft, ours] = await Promise.all([
+        d.getFunction('paused')(), d.getFunction('signer')(), d.getFunction('tokenBalance')(token),
+        d.getFunction('maxRewardPerTx')(), d.getFunction('redeemBudgetRemaining')(), getVoucherSigner(),
+      ]);
+      v = {
+        present: true, known: true, paused, balance: BigInt(balance), maxPerTx: BigInt(maxPerTx),
+        budgetLeft: BigInt(budgetLeft), signerOk: signer.toLowerCase() === ours.address.toLowerCase(),
+      };
+    } catch (e) { /* chain unreadable: known stays false */ }
+  }
+  _pay = { at: Date.now(), v };
+  return v;
+}
+
+/**
+ * One plain answer to "can this tally be redeemed now?":
+ *   'ready' | 'below_minimum' | 'not_open' | 'unfunded' | 'budget_spent' | 'unknown'
+ */
+function redeemStateOf(accruedWei, pay, minWei) {
+  if (!pay.present) return 'not_open';
+  if (!pay.known) return 'unknown';
+  if (pay.paused || !pay.signerOk) return 'not_open';
+  if (accruedWei < minWei) return 'below_minimum';
+  const amount = pay.maxPerTx !== 0n && accruedWei > pay.maxPerTx ? pay.maxPerTx : accruedWei;
+  if (pay.balance < amount) return 'unfunded';
+  if (pay.budgetLeft < amount) return 'budget_spent';
+  return 'ready';
+}
+
+/** Can the project pay the gas now? Returns null when it can, else the reason. */
+async function sponsorBlock(s, relayer) {
+  if (!s.sponsor_enabled) return { error: 'sponsor_off' };
+  if (!config.relayerPrivateKey) return { error: 'no_relayer' };
+  const fee = await provider().getFeeData();
+  const gp = fee.maxFeePerGas || fee.gasPrice || 0n;
+  const gwei = Number(gp) / 1e9;
+  if (gwei > s.sponsor_max_gwei) {
+    return { error: 'gas_too_high', gwei: Math.round(gwei * 1000) / 1000, ceiling: s.sponsor_max_gwei };
+  }
+  const address = (relayer || new ethers.Wallet(config.relayerPrivateKey)).address;
+  if ((await provider().getBalance(address)) < gp * 200000n) return { error: 'relayer_empty' };
+  return null;
 }
 
 /**
@@ -164,7 +230,7 @@ async function emailTwin(client, identityKey) {
          ON other.email IS NOT NULL AND me.email IS NOT NULL
         AND lower(other.email) = lower(me.email)
         AND other.identity_key <> me.identity_key
-       JOIN drip_state d ON d.identity_key = other.identity_key
+       JOIN drip_state d ON d.identity_key = other.identity_key AND NOT d.share_only
       WHERE me.identity_key = $1
       LIMIT 1`,
     [identityKey]
@@ -174,7 +240,8 @@ async function emailTwin(client, identityKey) {
 
 /**
  * Bind this drip to its wallet the first time one exists. Returns:
- *   'bound'   — ours now (or already was)
+ *   'bound'   — ours now (or already was). When the participant binds a wallet of their own the
+ *               drip follows it: `wallets` holds one address per identity, and one identity per address.
  *   'shared'  — that wallet already earns for a DIFFERENT identity; this drip must not pay
  *   'pending' — no wallet provisioned yet; nothing to bind, nothing to refuse
  */
@@ -184,7 +251,7 @@ async function bindWallet(identityKey) {
   const mine = await db.query('SELECT wallet FROM drip_state WHERE identity_key = $1', [identityKey]);
   if (!mine.rows[0]) return 'pending';
   const current = mine.rows[0].wallet;
-  if (current) return current.toLowerCase() === wallet.toLowerCase() ? 'bound' : 'shared';
+  if (current && current.toLowerCase() === wallet.toLowerCase()) return 'bound';
   const taken = await db.query(
     'SELECT identity_key FROM drip_state WHERE lower(wallet) = lower($1) AND identity_key <> $2',
     [wallet, identityKey]
@@ -219,7 +286,7 @@ const SELECT_STATE = `SELECT identity_key,
          (EXTRACT(EPOCH FROM window_started_at) * 1000)::bigint AS started_ms,
          (EXTRACT(EPOCH FROM window_ends_at) * 1000)::bigint    AS ends_ms,
          window_wei::text, cap_wei::text, banked_wei::text, held_wei::text,
-         redeemed_wei::text, windows
+         redeemed_wei::text, windows, share_only
     FROM drip_state WHERE identity_key = $1`;
 
 function shape(row, nowMs) {
@@ -236,6 +303,7 @@ function shape(row, nowMs) {
     heldWei: BigInt(row.held_wei),
     redeemedWei: BigInt(row.redeemed_wei),
     windows: Number(row.windows),
+    shareOnly: row.share_only === true,
     full: windowWei >= capWei,
     flowing: windowWei < capWei && nowMs < Number(row.ends_ms),
   };
@@ -262,7 +330,7 @@ async function settleIn(client, identityKey, nowMs) {
         RETURNING (EXTRACT(EPOCH FROM window_started_at) * 1000)::bigint AS started_ms,
                   (EXTRACT(EPOCH FROM window_ends_at) * 1000)::bigint    AS ends_ms,
                   window_wei::text, cap_wei::text, banked_wei::text, held_wei::text,
-                  redeemed_wei::text, windows, identity_key`,
+                  redeemed_wei::text, windows, share_only, identity_key`,
       [identityKey, earned.toString(), delta.toString()]
     );
     return u.rows[0];
@@ -279,9 +347,12 @@ async function settleIn(client, identityKey, nowMs) {
  * live window changes nothing: that million is already flowing and keeps its own clock.
  */
 async function armOnLogin(identityKey) {
+  if (!isSocial(identityKey)) return { armed: false, social: false };
   const nowMs = Date.now();
+  const set = await settings.load();
   const cap = await dailyWei();
-  if (cap === 0n) return { armed: false, paused: true }; // the owner paused the drip on-chain
+  // paused by the owner on-chain, or switched off on the admin page
+  if (cap === 0n || !set.drip_enabled) return { armed: false, paused: true };
   // The season is over: settle whatever is owed, arm nothing new, and leave every tally
   // untouched and redeemable. A participant logging in on day 101 loses nothing they earned.
   if (seasonOver(Math.floor(nowMs / 1000))) {
@@ -305,12 +376,17 @@ async function armOnLogin(identityKey) {
       return { armed: !!ins.rows[0], firstWindow: true };
     }
     const capWei = BigInt(settled.cap_wei);
+    // a row that so far only held share credit becomes a real drip, under the same mailbox rule
+    if (settled.share_only) {
+      const twin = await emailTwin(client, identityKey);
+      if (twin) return { armed: false, duplicate: true, twin };
+    }
     const complete = BigInt(settled.window_wei) >= capWei || nowMs >= Number(settled.ends_ms);
     if (!complete) return { armed: false, firstWindow: false }; // this million is still flowing
     await client.query(
       `UPDATE drip_state
           SET window_started_at = now(), window_ends_at = now() + make_interval(secs => $2),
-              window_wei = 0, cap_wei = $3::numeric, settled_at = now(),
+              window_wei = 0, cap_wei = $3::numeric, settled_at = now(), share_only = false,
               windows = windows + 1, updated_at = now()
         WHERE identity_key = $1`,
       [identityKey, DAY_SEC, cap.toString()]
@@ -333,8 +409,9 @@ async function armOnLogin(identityKey) {
  */
 async function collect(identityKey) {
   const nowMs = Date.now();
+  const set = await settings.load();
   const cap = await dailyWei(); // read the chain BEFORE opening the transaction
-  if (cap === 0n) return { error: 'drip_paused' };
+  if (cap === 0n || !set.drip_enabled) return { error: 'drip_paused' };
   // After the season, COLLECT still banks what flowed — it simply cannot start another
   // million. Honouring what was earned is exactly what the season does not touch.
   const over = seasonOver(Math.floor(nowMs / 1000));
@@ -342,7 +419,7 @@ async function collect(identityKey) {
     // settleIn has already moved everything this window owes into banked_wei; what it
     // credited is exactly this window's meter, which is what we report as collected.
     const row = await settleIn(client, identityKey, nowMs);
-    if (!row) return { error: 'no_drip' };
+    if (!row || row.share_only) return { error: 'no_drip' };
     const collected = BigInt(row.window_wei);
     // A press must bank something worth a write. The meter is never truly empty — a
     // millisecond after the last collect it already holds wei — so the floor is ONE LUV,
@@ -377,27 +454,50 @@ async function collect(identityKey) {
   });
 }
 
+/**
+ * Add earned share LUV to a tally, inside the caller's transaction. An identity with no drip row
+ * gets one that holds the credit and never drips (share_only).
+ */
+async function creditIn(client, identityKey, wei) {
+  await client.query(
+    `INSERT INTO drip_state (identity_key, window_started_at, window_ends_at, window_wei, cap_wei, settled_at, banked_wei, share_only)
+     VALUES ($1, now(), now(), 0, 0, now(), $2::numeric, true)
+     ON CONFLICT (identity_key) DO UPDATE
+        SET banked_wei = drip_state.banked_wei + EXCLUDED.banked_wei, updated_at = now()`,
+    [identityKey, wei.toString()]
+  );
+}
+
 /** Settle and read the meter. Safe to call on every dashboard poll. */
 async function status(identityKey) {
   const nowMs = Date.now();
   const row = await db.withTransaction((client) => settleIn(client, identityKey, nowMs));
   const now = Math.floor(nowMs / 1000);
+  const set = await settings.load();
+  const minRedeem = settings.minRedeemWei(set);
+  const pay = await payState();
   if (!row) {
     const rate = await dailyWei();
     return {
-      eligible: false, dailyLuv: (rate / 10n ** 18n).toString(), perSecond: perSecond(rate),
-      serverNow: now, needsLogin: true, paused: rate === 0n,
+      eligible: false, social: isSocial(identityKey), redeemState: redeemStateOf(0n, pay, minRedeem),
+      seasonOver: seasonOver(now), dailyLuv: (rate / 10n ** 18n).toString(), perSecond: perSecond(rate),
+      serverNow: now, needsLogin: true, paused: rate === 0n || !set.drip_enabled,
     };
   }
   const s = shape(row, nowMs);
   const live = await liveVoucher(identityKey);
+  const nextWei = await dailyWei();
   return {
     eligible: true,
+    social: isSocial(identityKey),
+    drips: !s.shareOnly,          // false: this tally holds share rewards only
+    paused: nextWei === 0n || !set.drip_enabled,
+    redeemState: redeemStateOf(s.bankedWei, pay, minRedeem),
     // the figure for THIS window is the cap it was armed with; a mid-window retune never
     // rewrites a day already flowing (`nextDailyWei` is what the next login will arm)
     dailyLuv: (s.capWei / 10n ** 18n).toString(),
     dailyWei: s.capWei.toString(),
-    nextDailyWei: (await dailyWei()).toString(),
+    nextDailyWei: nextWei.toString(),
     perSecond: perSecond(s.capWei),
     perSecondWei: (s.capWei / BigInt(DAY_SEC)).toString(), // display; the ledger uses elapsed×cap÷24h
     serverNow: now,
@@ -418,7 +518,7 @@ async function status(identityKey) {
     windows: s.windows,
     // when the next million needs a login: the moment this one completes
     needsLogin: s.full || now >= s.windowEndsAt,
-    minRedeemWei: MIN_REDEEM_WEI.toString(),
+    minRedeemWei: minRedeem.toString(),
     minCollectWei: MIN_COLLECT_WEI.toString(),
     // the season: when earning ends. Honouring does not end with it.
     binding: await bindWallet(identityKey).catch(() => 'pending'),
@@ -427,7 +527,7 @@ async function status(identityKey) {
     seasonDaysLeft: seasonEnd() ? Math.max(0, Math.ceil((seasonEnd() - now) / 86400)) : null,
     // false while the configured distributor predates the REDEEM rail: the drip still accrues,
     // only delivery waits on the deployment — the dashboard says exactly that.
-    redeemOpen: await railPresent(),
+    redeemOpen: pay.present,
     voucher: live,
   };
 }
@@ -499,10 +599,12 @@ function encodeRedeem(v, signature) {
  * ETH; hand it to the relayer and the project sponsors it.
  *
  * @param {string} identityKey
- * @param {{ payer?: 'self'|'sponsor' }} opts
+ * @param {{ payer?: 'self'|'sponsor', room?: {balance: bigint, budget: bigint} }} opts  `room` is what
+ *        is left of the pool while a batch is being gathered
  */
-async function issueVoucher(identityKey, opts) {
-  const payer = (opts && opts.payer) === 'sponsor' ? 'sponsor' : 'self';
+async function issueVoucher(identityKey, options) {
+  const opts = options || {};
+  const payer = opts.payer === 'sponsor' ? 'sponsor' : 'self';
   if (!config.incentiveDistributorAddress) return { error: 'redeem_not_open' };
 
   // Is the REDEEM rail actually there? A distributor deployed before the drip carries no
@@ -525,6 +627,7 @@ async function issueVoucher(identityKey, opts) {
       console.warn(`[drip] could not sign the live voucher for ${identityKey}: ${e.shortMessage || e.message}`);
       return { error: 'redeem_not_open' };
     }
+    if (payer === 'self' && !(await markShared(existing.redemptionId))) return { error: 'nothing_to_redeem' };
     return {
       ok: true, reoffered: true, payer: existing.payer,
       to: config.incentiveDistributorAddress, data: encodeRedeem(existing, signature), chainId: config.chainId,
@@ -542,6 +645,11 @@ async function issueVoucher(identityKey, opts) {
   let cap = 0n;
   try { cap = BigInt(await distributor().getFunction('maxRewardPerTx')()); } catch (e) { cap = 0n; }
 
+  const minRedeem = settings.minRedeemWei(await settings.load());
+  // Never hand out a voucher the contract would refuse: it would only lock the tally until expiry.
+  const pay = await payState();
+  if (pay.known && (pay.paused || !pay.signerOk)) return { error: 'redeem_not_open' };
+
   const token = await dripToken();
   const deadline = Math.floor(nowMs / 1000) + config.dripVoucherTtlSeconds;
   const redemptionId = newRedemptionId(identityKey);
@@ -551,7 +659,9 @@ async function issueVoucher(identityKey, opts) {
     if (!row) return { error: 'no_drip' };
     let amount = BigInt(row.banked_wei);
     if (cap !== 0n && amount > cap) amount = cap;
-    if (amount < MIN_REDEEM_WEI) return { error: 'nothing_to_redeem', accrued: row.banked_wei };
+    if (amount < minRedeem) return { error: 'nothing_to_redeem', accrued: row.banked_wei };
+    if (pay.known && (pay.balance < amount || (opts.room && opts.room.balance < amount))) return { error: 'unfunded' };
+    if (pay.known && (pay.budgetLeft < amount || (opts.room && opts.room.budget < amount))) return { error: 'budget_spent' };
     await client.query(
       `UPDATE drip_state
           SET banked_wei = banked_wei - $2::numeric, held_wei = held_wei + $2::numeric, updated_at = now()
@@ -576,11 +686,12 @@ async function issueVoucher(identityKey, opts) {
     signature = await signVoucher(voucher);
   } catch (e) {
     // The hold must never outlive the failure that caused it: hand the LUV straight back.
-    await releaseExpired(redemptionId);
+    await releaseUnshared(redemptionId);
     // eslint-disable-next-line no-console
     console.warn(`[drip] voucher signing failed for ${identityKey} (${e.shortMessage || e.message}) — tally restored`);
     return { error: 'redeem_not_open' };
   }
+  if (payer === 'self' && !(await markShared(redemptionId))) return { error: 'nothing_to_redeem' };
   return {
     ok: true, payer,
     to: config.incentiveDistributorAddress,
@@ -589,6 +700,18 @@ async function issueVoucher(identityKey, opts) {
     voucher: { ...voucher, signature },
     amount: voucher.amount,
   };
+}
+
+/**
+ * Record that a voucher's signature is leaving this server. False when the voucher is no longer
+ * pending (it was released meanwhile), in which case it must not be handed out or sent.
+ */
+async function markShared(redemptionId) {
+  const r = await db.query(
+    "UPDATE drip_redemptions SET shared = true, updated_at = now() WHERE redemption_id = $1 AND status = 'pending'",
+    [redemptionId]
+  );
+  return r.rowCount === 1;
 }
 
 /** Mark a voucher delivered (idempotent) and move its amount into the lifetime total. */
@@ -609,16 +732,22 @@ async function markPaid(redemptionId, txHash) {
       [r.rows[0].identity_key, r.rows[0].amount_wei]
     );
   });
+  _pay = { at: 0, v: null }; // the pool just changed
 }
 
+/** Hand back a voucher nobody outside this server has seen (a refused preflight, a signing error). */
+function releaseUnshared(redemptionId) { return release(redemptionId, true); }
+
 /** Return an expired-unsent voucher's LUV to the tally — nothing is ever lost by not sending. */
-async function releaseExpired(redemptionId) {
+function releaseExpired(redemptionId) { return release(redemptionId, false); }
+
+async function release(redemptionId, unsharedOnly) {
   await db.withTransaction(async (client) => {
     const r = await client.query(
       `UPDATE drip_redemptions SET status='expired', updated_at=now()
-        WHERE redemption_id=$1 AND status='pending'
+        WHERE redemption_id=$1 AND status='pending' AND NOT (shared AND $2::boolean)
         RETURNING identity_key, amount_wei::text`,
-      [redemptionId]
+      [redemptionId, unsharedOnly]
     );
     if (!r.rows[0]) return;
     await client.query(
@@ -636,6 +765,7 @@ async function releaseExpired(redemptionId) {
  * hand their LUV back to the tally. The chain is the source of truth — a participant who
  * submits a voucher from their own wallet never tells us they did.
  */
+const EXPIRY_GRACE_S = 300;
 async function reconcile() {
   const d = distributor();
   if (!d) return { checked: 0 };
@@ -648,7 +778,8 @@ async function reconcile() {
     let delivered = false;
     try { delivered = await d.getFunction('isRedeemed')(row.redemption_id); } catch (e) { continue; }
     if (delivered) { await markPaid(row.redemption_id, null); paid++; }
-    else if (Number(row.deadline) <= now) { await releaseExpired(row.redemption_id); expired++; }
+    // a few minutes past the deadline, so a transaction mined at the last moment is seen first
+    else if (Number(row.deadline) + EXPIRY_GRACE_S <= now) { await releaseExpired(row.redemption_id); expired++; }
   }
   return { checked: r.rows.length, paid, expired };
 }
@@ -661,11 +792,12 @@ async function reconcile() {
 
 /** Identities holding at least `min` accrued LUV — the candidate list for a sponsored pass. */
 async function sponsorCandidates(limit) {
+  const min = settings.minRedeemWei(await settings.load());
   const r = await db.query(
     `SELECT identity_key, banked_wei::text FROM drip_state
       WHERE banked_wei >= $1::numeric
       ORDER BY banked_wei DESC LIMIT $2`,
-    [MIN_REDEEM_WEI.toString(), limit || 200]
+    [min.toString(), limit || 200]
   );
   return r.rows.map((x) => ({ identityKey: x.identity_key, accrued: x.banked_wei }));
 }
@@ -681,54 +813,68 @@ async function sponsorRedeem(identityKeys, opts) {
   const o = opts || {};
   if (!config.incentiveDistributorAddress) return { error: 'redeem_not_open' };
   if (!config.relayerPrivateKey) return { error: 'no_relayer' };
-  if (!config.dripSponsor && !o.force) return { error: 'sponsor_off' };
+  const set = await settings.load();
+  if (!set.sponsor_enabled && !o.force) return { error: 'sponsor_off' };
 
   const keys = identityKeys && identityKeys.length
     ? identityKeys
     : (await sponsorCandidates(o.limit || config.dripSponsorBatchSize)).map((c) => c.identityKey);
   if (!keys.length) return { ok: true, sponsored: 0, note: 'nobody has a redeemable tally' };
 
-  // Gas guardrails: the ceiling first, then the tank.
-  const fee = await provider().getFeeData();
-  const gp = fee.maxFeePerGas || fee.gasPrice || 0n;
-  const gwei = Number(gp) / 1e9;
-  if (!o.force && gwei > config.sponsorMaxGwei) {
-    return { error: 'gas_too_high', gwei: Math.round(gwei * 1000) / 1000, ceiling: config.sponsorMaxGwei };
-  }
+  // Gas guardrails: the ceiling first, then the tank. --force skips the switch and the ceiling only.
   const relayer = new ethers.Wallet(config.relayerPrivateKey, provider());
-  const bal = await provider().getBalance(relayer.address);
-  if (bal < gp * 200000n) return { error: 'relayer_empty' };
+  const block = await sponsorBlock(o.force ? { sponsor_enabled: true, sponsor_max_gwei: Infinity } : set, relayer);
+  if (block) return block;
 
+  // One entry the pool cannot cover would revert the whole batch, so gather only what it can pay.
+  const pay = await payState();
+  const room = pay.known ? { balance: pay.balance, budget: pay.budgetLeft } : null;
   const vouchers = [];
+  let short = null;
   for (const key of keys.slice(0, config.dripSponsorBatchSize)) {
-    const v = await issueVoucher(key, { payer: 'sponsor' });
-    if (v.ok) vouchers.push(v.voucher);
+    const v = await issueVoucher(key, { payer: 'sponsor', room });
+    if (['unfunded', 'budget_spent', 'redeem_not_open'].includes(v.error)) short = v.error;
+    if (!v.ok) continue;
+    vouchers.push(v.voucher);
+    if (room) { room.balance -= BigInt(v.amount); room.budget -= BigInt(v.amount); }
   }
+  if (!vouchers.length && short) return { error: short };
   if (!vouchers.length) return { ok: true, sponsored: 0, note: 'no redeemable tallies in the selection' };
 
   const d = distributor(relayer);
-  const rs = vouchers.map((v) => [v.recipient, v.token, BigInt(v.amount), v.redemptionId, BigInt(v.deadline), v.signature]);
+  const pack = (list) => list.map((v) => [v.recipient, v.token, BigInt(v.amount), v.redemptionId, BigInt(v.deadline), v.signature]);
   try {
-    await d.getFunction('redeemBatch').staticCall(rs);
-    const tx = await d.getFunction('redeemBatch')(rs);
+    const would = await d.getFunction('redeemBatch').staticCall(pack(vouchers));
+    if (BigInt(would) === 0n) throw new Error('no voucher in the batch would pay');
+  } catch (err) {
+    // Refused before anything was sent: hand back every voucher that never left this server.
+    for (const v of vouchers) await releaseUnshared(v.redemptionId);
+    const m = String((err && (err.shortMessage || err.message)) || err);
+    // eslint-disable-next-line no-console
+    console.warn(`[drip] sponsored redeem not clearable (${m})`);
+    return { error: refusal(err) };
+  }
+  const sending = [];
+  for (const v of vouchers) if (await markShared(v.redemptionId)) sending.push(v);
+  if (!sending.length) return { ok: true, sponsored: 0, note: 'no redeemable tallies in the selection' };
+  try {
+    const tx = await d.getFunction('redeemBatch')(pack(sending));
     const rc = await tx.wait();
     const hash = rc.hash || tx.hash;
     // redeemBatch SKIPS unusable entries rather than reverting, so confirm each against the
     // chain instead of assuming the whole batch landed.
     let sponsored = 0;
-    for (const v of vouchers) {
+    for (const v of sending) {
       let delivered = false;
       try { delivered = await distributor().getFunction('isRedeemed')(v.redemptionId); } catch (e) { /* recheck next reconcile */ }
       if (delivered) { await markPaid(v.redemptionId, hash); sponsored++; }
     }
-    return { ok: true, txHash: hash, sponsored, offered: vouchers.length };
+    return { ok: true, txHash: hash, sponsored, offered: sending.length };
   } catch (err) {
-    // Nothing landed — hand every held amount straight back to its tally.
-    for (const v of vouchers) await releaseExpired(v.redemptionId);
-    const m = String((err && (err.shortMessage || err.message)) || err);
+    // The transaction may still land, so the LUV stays held; the reconciler settles it either way.
     // eslint-disable-next-line no-console
-    console.warn(`[drip] sponsored redeem not clearable (${m})`);
-    return { error: /NotDistributor|Paused|transfer|budget/i.test(m) ? 'redeem_not_open' : 'sponsor_failed' };
+    console.warn(`[drip] sponsored pass unconfirmed (${String((err && (err.shortMessage || err.message)) || err)})`);
+    return { error: 'redeem_pending' };
   }
 }
 
@@ -740,16 +886,10 @@ async function sponsorOne(identityKey, opts) {
   const o = opts || {};
   if (!config.incentiveDistributorAddress) return { error: 'redeem_not_open' };
   if (!config.relayerPrivateKey) return { error: 'no_relayer' };
-  if (!config.dripSponsor && !o.force) return { error: 'sponsor_off' };
-
-  const fee = await provider().getFeeData();
-  const gp = fee.maxFeePerGas || fee.gasPrice || 0n;
-  const gwei = Number(gp) / 1e9;
-  if (!o.force && gwei > config.sponsorMaxGwei) {
-    return { error: 'gas_too_high', gwei: Math.round(gwei * 1000) / 1000, ceiling: config.sponsorMaxGwei };
-  }
+  const set = await settings.load();
   const relayer = new ethers.Wallet(config.relayerPrivateKey, provider());
-  if ((await provider().getBalance(relayer.address)) < gp * 200000n) return { error: 'relayer_empty' };
+  const block = await sponsorBlock(o.force ? { sponsor_enabled: true, sponsor_max_gwei: Infinity } : set, relayer);
+  if (block) return block;
 
   const v = await issueVoucher(identityKey, { payer: 'sponsor' });
   if (!v.ok) return v;
@@ -758,17 +898,25 @@ async function sponsorOne(identityKey, opts) {
     BigInt(v.voucher.deadline), v.voucher.signature];
   try {
     await d.getFunction('redeemWithSignature').staticCall(...args);
+  } catch (err) {
+    await releaseUnshared(v.voucher.redemptionId); // never sent: straight back to the tally
+    const m = String((err && (err.shortMessage || err.message)) || err);
+    // eslint-disable-next-line no-console
+    console.warn(`[drip] sponsored redeem for ${identityKey} not clearable (${m})`);
+    return { error: refusal(err) };
+  }
+  if (!(await markShared(v.voucher.redemptionId))) return { error: 'nothing_to_redeem' };
+  try {
     const tx = await d.getFunction('redeemWithSignature')(...args);
     const rc = await tx.wait();
     const hash = rc.hash || tx.hash;
     await markPaid(v.voucher.redemptionId, hash);
     return { ok: true, txHash: hash, redeemed: v.voucher.amount, payer: 'sponsor' };
   } catch (err) {
-    await releaseExpired(v.voucher.redemptionId); // straight back to the tally
-    const m = String((err && (err.shortMessage || err.message)) || err);
+    // Sent but unconfirmed: it may still land, so the LUV stays held until the chain decides.
     // eslint-disable-next-line no-console
-    console.warn(`[drip] sponsored redeem for ${identityKey} not clearable (${m})`);
-    return { error: /NotDistributor|Paused|transfer|Budget/i.test(m) ? 'redeem_not_open' : 'redeem_failed' };
+    console.warn(`[drip] sponsored redeem for ${identityKey} unconfirmed (${String((err && (err.shortMessage || err.message)) || err)})`);
+    return { error: 'redeem_pending' };
   }
 }
 
@@ -788,25 +936,38 @@ function startReconciler() {
 function stopReconciler() { if (_timer) { clearInterval(_timer); _timer = null; } }
 
 /**
- * The PERIODIC SPONSORED PASS: every DRIP_SPONSOR_AUTO_INTERVAL_MS the project redeems on
- * behalf of everyone holding a redeemable tally, paying the gas itself. OFF by default (0) —
- * sponsorship is a decision the operator makes, never a standing spend that starts by itself.
- * The gas ceiling and the relayer's balance still gate every pass.
+ * The PERIODIC SPONSORED PASS: at the interval set on the admin page the project redeems for
+ * everyone holding a redeemable tally, paying the gas itself. OFF by default (0) — sponsorship
+ * is the operator's decision, never a spend that starts by itself. Checked once a minute, so a
+ * changed interval applies without a restart; the gas ceiling and the relayer's balance gate
+ * every pass.
  */
 let _sponsorTimer = null;
+let _lastPass = Date.now();
+let _passing = false;
+async function sponsorTick() {
+  if (_passing) return null;
+  _passing = true;
+  try {
+    const s = await settings.load();
+    if (!s.sponsor_enabled || !s.sponsor_auto_minutes) return null;
+    if (Date.now() - _lastPass < s.sponsor_auto_minutes * 60000) return null;
+    _lastPass = Date.now();
+    const r = await sponsorRedeem(null, {});
+    // eslint-disable-next-line no-console
+    if (r && r.sponsored) console.log(`[drip] sponsored pass: ${r.sponsored} redeemed in ${r.txHash}`);
+    return r;
+  } finally { _passing = false; }
+}
 function startSponsorPass() {
-  if (_sponsorTimer || !config.dripSponsorAutoIntervalMs || !config.dripSponsor) return;
+  if (_sponsorTimer) return;
+  _lastPass = Date.now(); // the first pass comes one full interval after a start
   _sponsorTimer = setInterval(() => {
-    sponsorRedeem(null, {}).then((r) => {
-      if (r && r.sponsored) {
-        // eslint-disable-next-line no-console
-        console.log(`[drip] sponsored pass: ${r.sponsored} redeemed in ${r.txHash}`);
-      }
-    }).catch((err) => {
+    sponsorTick().catch((err) => {
       // eslint-disable-next-line no-console
       console.error('[drip] sponsored pass error:', err.message);
     });
-  }, config.dripSponsorAutoIntervalMs);
+  }, 60000);
   if (_sponsorTimer.unref) _sponsorTimer.unref();
 }
 function stopSponsorPass() { if (_sponsorTimer) { clearInterval(_sponsorTimer); _sponsorTimer = null; } }
@@ -814,7 +975,8 @@ function stopSponsorPass() { if (_sponsorTimer) { clearInterval(_sponsorTimer); 
 module.exports = {
   DAILY_WEI, MIN_REDEEM_WEI, MIN_COLLECT_WEI, perSecond, windowEarned, dailyWei, dripToken, railPresent,
   armOnLogin, status, collect, issueVoucher, liveVoucher, seasonEnd, seasonOver, bindWallet,
-  markPaid, releaseExpired, reconcile,
-  sponsorCandidates, sponsorRedeem, sponsorOne,
+  markPaid, markShared, releaseExpired, releaseUnshared, reconcile,
+  sponsorCandidates, sponsorRedeem, sponsorOne, sponsorBlock, sponsorTick,
+  creditIn, isSocial, payState, redeemStateOf, distributor, provider,
   startReconciler, stopReconciler, startSponsorPass, stopSponsorPass,
 };

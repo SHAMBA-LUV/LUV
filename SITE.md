@@ -19,6 +19,7 @@ Review locally: `python3 -m http.server 8792` in this directory.
 
 ## Campaign compatibility (incentivedistributor2, sharing is caring)
 - `app.html` = the first site's dashboard carried over verbatim (sign-in, LUVdrip, earn panel) with `luv.app.js` and its substrates; `consent.html`/`authorize.html` (+ `.js`) are the OAuth entry flow the backend redirects to. **At go-live set `FRONTEND_SUCCESS_URL=https://luv.pythai.net/app.html`** in luv.env (it is `/` today) so sign-in lands on the dashboard, not the landing.
+- **2026-12-22:** `app.html` is now one framed wallet window with the LUVdrip on top, and consent lands on it. `admin.html` + `admin.js` + `admin.css` are the owner's rewards admin page ([docs/REWARDS_ADMIN.md](docs/REWARDS_ADMIN.md)), `noindex` and not in the sitemap.
 - `/#ledger` (linked from the incentivedistributor2 docs and dapp config) resolves on the landing; `/#share` is the share rail (𝕏 intent, Telegram, copy link, sign in to earn).
 - `luvbus.html`, `lock.html`, `contractaudit.html` (operator consoles) are carried over unchanged.
 - Old URLs: every first-site page has a meta-refresh stub pointing at its successor (papers go to their canonical GitHub markdown); `_deploy/redirects.conf` holds the matching Apache 301 map, include it from the vhost for proper SEO redirects.

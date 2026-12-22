@@ -10,15 +10,20 @@
 
 Mechanics, arithmetic and API: [`docs/LUVDRIP.md`](LUVDRIP.md).
 
+> **The short way (2026-12-22):** open https://luv.pythai.net/admin.html, sign in as bankon.eth and
+> work down the **Contract** tab. It walks through every step below in order, shows each value
+> before you sign, and keeps funding for last. The raw transactions stay here as the reference.
+> See [`REWARDS_ADMIN.md`](REWARDS_ADMIN.md).
+
 ## What is already live (code, deployed with this commit)
 
 - **The ledger**: `auth/src/actions/drip.js` + `drip_state` / `drip_redemptions`. A real
   sign-in (`upsertIdentity`, i.e. the consent click / wallet signature) arms the window; a
   login inside a still-flowing window changes nothing. Social identities only (the Sybil
-  unit); MetaMask sessions see no drip panel.
+  unit); a MetaMask session can still earn from shares.
 - **Presence-free accrual**: `window_wei = cap × min(now − start, 24h) ÷ 24h`, settled on
   read. No cron keeps LUV flowing, and a closed tab costs the participant nothing.
-- **The meter**: `substrate/luv-drip.js` v2 (`?v=3`), server-synced, counting against the
+- **The meter**: `substrate/luv-drip.js` v2.1 (`?v=4`), server-synced, counting against the
   server clock so meter and ledger never disagree.
 - **Two redeem rails**: `POST /airdrop/drip/voucher` (self-paid — the participant's wallet
   submits and spends its ETH) and `POST /airdrop/redeem` (sponsored — the relayer submits
@@ -44,7 +49,8 @@ Selectors on the new rail: `redeemWithSignature` `0x0fbc675b` · `redeemBatch` `
 ⚠ **Build profile: solc 0.8.24, optimizer on (200 runs), `via_ir` OFF.** This repo's own
 `foundry.toml` sets `via_ir = true`, which together with the optimizer miscompiles
 `_eligible` — build and verify the distributor with via_ir disabled (as the DeltaVerse suite
-does). The test suite for this contract lives with that build profile: 70 tests, including the
+does). The build this repo deploys is
+[`deploy/IncentiveDistributor.json`](../deploy/IncentiveDistributor.json). The test suite for this contract lives with that build profile: 70 tests, including the
 whole redeem rail, the settable drip rate and the asset registry.
 
 ## What ONLY bankon.eth can do (required before any LUV moves)
@@ -158,9 +164,9 @@ To run a partner campaign in another token: `addAsset(PARTNER)` → transfer the
 - `getAction("return")` → (LUV, **1e24**, 1, 86400, false, true); `signer()` → `0xD7c3…43Ff`;
   `maxRewardPerTx()` and `redeemBudgetRemaining()` non-zero; LUV `balanceOf(<dist>)` ≥ funding.
 - `node src/actions/dripctl.js status` → participants, windows armed, accumulated, redeemed.
-- Sign in fresh on https://luv.pythai.net/ → consent → the dashboard shows the LUVdrip meter
+- Sign in fresh on https://luv.pythai.net/app.html → consent → the wallet shows the LUVdrip meter
   filling and a countdown to the completion of today's million.
-- Redeem end-to-end **both ways**: press *REDEEM — I'll send it* from a wallet holding ETH, and
+- Redeem end-to-end **both ways**: switch off *Pay redeem gas* on the admin page and press REDEEM from a wallet holding ETH, and
   run `node src/actions/dripctl.js sponsor <identity>` for the sponsored path. Watch the
   `Redeemed(user, redemptionId, token, amount, payer)` events — `payer` shows who paid the gas.
 

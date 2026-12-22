@@ -48,6 +48,8 @@ Object.assign(process.env, {
   RELAYER_PRIVATE_KEY: SPONSOR_PK,
   SPONSOR_MAX_GWEI: '10000',
   DRIP_SPONSOR: 'true',
+  // the drip has no end by default; this run sets one so the end-date rules are exercised
+  DRIP_SEASON_END: String(Math.floor(Date.now() / 1000) + 30 * 86400),
 });
 
 const ethers = require('../src/ethers.js');
@@ -106,6 +108,7 @@ async function main() {
 
   // ── 1. THE LOGIN ARMS A MILLION ────────────────────────────────────────────
   const participant = new ethers.Wallet(PARTICIPANT_PK, provider);
+  const armedAt = Date.now();
   await upsertIdentity({ provider: 'github', providerUserId: 'e2e-participant', email: null });
   // the wallet the LUV is owed to (provisioning is mocked here — the drip only needs the row)
   await db.query(
@@ -118,7 +121,8 @@ async function main() {
   ok(s.eligible === true, 'after login the participant has a drip');
   ok(s.dailyLuv.toString() === '1000000', 'the day is 1,000,000 LUV');
   ok(s.windowEndsAt - s.windowStartedAt === 86400, 'the login armed a 24-hour window');
-  ok(BigInt(s.accrued) < LUV, 'nothing has dripped yet in the first instants');
+  // only what the clock allows since the login — a loaded machine takes longer than one LUV (86 ms)
+  ok(BigInt(s.accrued) <= (MILLION * BigInt(Date.now() - armedAt + 5)) / 86400000n, 'only the instants since the login have dripped');
   ok(s.flowing === true && s.full === false, 'the drip is flowing');
   console.log(`   window ${new Date(s.windowStartedAt * 1000).toISOString()} → ${new Date(s.windowEndsAt * 1000).toISOString()}\n`);
 
@@ -357,7 +361,7 @@ async function main() {
   ok((await token.balanceOf(participant.address)) - balS === BigInt(vSeason.amount),
     'and it pays, in full, after the season is over');
 
-  cfg.dripSeasonEnd = realEnd ? Number(realEnd) : 1795132800; // restore
+  cfg.dripSeasonEnd = Number(realEnd); // restore
 
   // ── 11. THE LEDGER CANNOT BE GAMED — one login, one participant ──────────────
   // (a) one drip per identity: the primary key. A second arm is not a second drip.

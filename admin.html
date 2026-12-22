@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rewards admin — SHAMBA LUV</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="gfx/heart.svg" type="image/svg+xml">
+<link rel="stylesheet" href="site.css?v=11">
+<link rel="stylesheet" href="app.css?v=6">
+<link rel="stylesheet" href="admin.css?v=1">
+</head>
+<body class="opening">
+<main class="appwrap adminwrap">
+<section class="ww plain" aria-label="Rewards admin">
+  <header class="ww-bar">
+    <img src="gfx/logo.png" alt="" width="28" height="28">
+    <h1 class="ww-name">Rewards admin</h1>
+    <span class="ww-state" id="state" data-state="wait"><i aria-hidden="true"></i><span id="statetext">Connecting</span></span>
+    <button class="ww-out authed-only" id="reload" type="button">Refresh</button>
+    <button class="ww-out authed-only" id="signout" type="button">Sign out</button>
+  </header>
+  <p class="note-bar" id="notice" role="status" hidden></p>
+
+  <div class="ww-pane when-opening"><p class="ww-lead">Checking your session…</p></div>
+
+  <div class="ww-pane when-out">
+    <h2>Sign in with the owner wallet</h2>
+    <p class="ww-lead">Only the wallet that owns the rewards contract can open this page. You sign one message. It sends no transaction and costs nothing.</p>
+    <button class="ww-main" id="signin" type="button">Connect and sign</button>
+    <p class="taskmsg" id="signinmsg" role="status"></p>
+    <p class="small"><a href="app.html">Go to the LUVwallet</a></p>
+  </div>
+
+  <div class="when-in">
+    <div class="ww-tabs" role="tablist" aria-label="Admin sections">
+      <button role="tab" id="tab-overview" aria-controls="pane-overview" aria-selected="true" type="button">Overview</button>
+      <button role="tab" id="tab-awards" aria-controls="pane-awards" aria-selected="false" tabindex="-1" type="button">Awards</button>
+      <button role="tab" id="tab-drip" aria-controls="pane-drip" aria-selected="false" tabindex="-1" type="button">Drip and gas</button>
+      <button role="tab" id="tab-review" aria-controls="pane-review" aria-selected="false" tabindex="-1" type="button">Review<span id="reviewcount"></span></button>
+      <button role="tab" id="tab-delivery" aria-controls="pane-delivery" aria-selected="false" tabindex="-1" type="button">Delivery</button>
+      <button role="tab" id="tab-contract" aria-controls="pane-contract" aria-selected="false" tabindex="-1" type="button">Contract</button>
+      <button role="tab" id="tab-history" aria-controls="pane-history" aria-selected="false" tabindex="-1" type="button">History</button>
+    </div>
+    <div class="ww-pane" role="tabpanel" id="pane-overview" aria-labelledby="tab-overview" tabindex="0"></div>
+    <div class="ww-pane" role="tabpanel" id="pane-awards" aria-labelledby="tab-awards" tabindex="0" hidden></div>
+    <div class="ww-pane" role="tabpanel" id="pane-drip" aria-labelledby="tab-drip" tabindex="0" hidden></div>
+    <div class="ww-pane" role="tabpanel" id="pane-review" aria-labelledby="tab-review" tabindex="0" hidden></div>
+    <div class="ww-pane" role="tabpanel" id="pane-delivery" aria-labelledby="tab-delivery" tabindex="0" hidden></div>
+    <div class="ww-pane" role="tabpanel" id="pane-contract" aria-labelledby="tab-contract" tabindex="0" hidden></div>
+    <div class="ww-pane" role="tabpanel" id="pane-history" aria-labelledby="tab-history" tabindex="0" hidden></div>
+  </div>
+</section>
+</main>
+<dialog id="confirm" aria-labelledby="c-title">
+  <form method="dialog">
+    <h2 id="c-title"></h2>
+    <div id="c-body"></div>
+    <div class="row"><button class="bigbtn" id="c-yes" value="yes"></button><button class="btn" value="no">Cancel</button></div>
+  </form>
+</dialog>
+<script src="substrate/ethers.umd.min.js?v=6.13.4"></script>
+<script src="admin.js?v=1"></script>
+</body>
+</html>

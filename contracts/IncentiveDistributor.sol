@@ -143,6 +143,7 @@ contract IncentiveDistributor is Owned, Guarded, Pausable, EIP712Verifier {
     error Expired();
     error WrongSigner();
     error ZeroAmount();
+    error RewardTooLarge();
     error LengthMismatch();
     error BatchTooLarge();
     error NameEmpty();
@@ -537,6 +538,16 @@ contract IncentiveDistributor is Owned, Guarded, Pausable, EIP712Verifier {
         if (!a.exists) revert UnknownAction();
         if (!a.active) revert InactiveAction();
         if (amount == 0) revert ZeroAmount();
+        // bounded like every other path: never above the configured reward, and the per-user
+        // limits apply, so a relayer key cannot use this function to drain the pool
+        if (amount > a.reward) revert RewardTooLarge();
+        UserActionStat storage s = _userAction[user][typeId];
+        if (a.oneTime && s.count > 0) revert OneTimeAlreadyDone();
+        if (a.cooldown != 0 && s.lastAt != 0 && block.timestamp < s.lastAt + a.cooldown) revert CooldownActive();
+        if (a.dailyLimit != 0) {
+            _rollDay(s);
+            if (s.countToday >= a.dailyLimit) revert DailyLimitReached();
+        }
         _pay(user, typeId, bytes32(0), a.token, amount);
         return true;
     }

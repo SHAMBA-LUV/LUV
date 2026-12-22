@@ -107,11 +107,15 @@ router.get('/status', requireAuth, async (req, res) => {
 
 // ── The tasks rail (IncentiveDistributor actions) ──────────────────────────────
 const actions = require('../actions');
+const settings = require('../settings');
 
 // Public: the action registry (on-chain when configured, seeded fallback otherwise).
 router.get('/actions', async (req, res) => {
   const { live, actions: list } = await actions.registry();
-  res.json({ live, actions: list });
+  const max = settings.maxShareWei(await settings.load());
+  // `held`: the registry amount is above what one share may credit, so shares wait for the
+  // owner to set it. The page says so instead of advertising an amount that will not be paid.
+  res.json({ live, actions: list.map((a) => ({ ...a, held: BigInt(a.reward) > max })) });
 });
 
 // Signed in: my submissions + my per-action on-chain stats (daily counts, cooldown clock).
@@ -133,7 +137,7 @@ router.post('/actions/submit', writeLimiter, requireAuth, async (req, res) => {
   const { action, proofUrl } = req.body || {};
   if (typeof action !== 'string' || action.length > 64) return res.status(400).json({ error: 'invalid_request' });
   const result = await actions.submitAction(identityKey, action, proofUrl);
-  if (result.error) return res.status(400).json({ error: result.error });
+  if (result.error) return res.status(400).json(result);
   res.json(result);
 });
 
@@ -214,7 +218,7 @@ router.post('/drip/voucher', writeLimiter, requireAuth, async (req, res) => {
   try {
     const result = await drip.issueVoucher(req.identity.identityKey, { payer: 'self' });
     if (result.error) {
-      const code = result.error === 'redeem_not_open' ? 503 : 400;
+      const code = ['redeem_not_open', 'unfunded', 'budget_spent'].includes(result.error) ? 503 : 400;
       return res.status(code).json(result);
     }
     res.json(result);
@@ -232,7 +236,8 @@ router.post('/redeem', writeLimiter, requireAuth, async (req, res) => {
   try {
     const result = await drip.sponsorOne(req.identity.identityKey);
     if (result.error) {
-      const code = ['gas_too_high', 'relayer_empty', 'sponsor_off', 'no_relayer', 'redeem_not_open'].includes(result.error) ? 503
+      const code = ['gas_too_high', 'relayer_empty', 'sponsor_off', 'no_relayer', 'redeem_not_open', 'unfunded', 'budget_spent'].includes(result.error) ? 503
+        : result.error === 'redeem_pending' ? 202
         : result.error === 'redeem_failed' ? 500 : 400;
       return res.status(code).json(result);
     }
@@ -461,11 +466,13 @@ router.get('/gas', async (req, res) => {
         relayerAddress = new ethers.Wallet(config.relayerPrivateKey).address;
         const bal = await provider().getBalance(relayerAddress);
         relayerEth = ethers.formatEther(bal);
-        if (feeWei > 0n) sponsorsLeft = Number(bal / feeWei);
+        if (redeemFeeWei > 0n) sponsorsLeft = Number(bal / redeemFeeWei);
       } catch (e) { /* relayer unset/unreadable */ }
     }
     const gwei = Number(gasPrice) / 1e9;
-    const sponsorActive = !!(config.sponsorClaims && relayerEth != null && Number(relayerEth) > 0 && gwei <= config.sponsorMaxGwei);
+    // the same switch, ceiling and balance check the sponsored redeem itself applies
+    const set = await settings.load();
+    const sponsorActive = (await drip.sponsorBlock(set)) === null;
     const payload = {
       gasPriceWei: gasPrice.toString(),
       gwei: Math.round(gwei * 1000) / 1000,
@@ -484,7 +491,7 @@ router.get('/gas', async (req, res) => {
       relayerEth,
       sponsorsLeft,
       sponsorActive,
-      maxGwei: config.sponsorMaxGwei,
+      maxGwei: set.sponsor_max_gwei,
     };
     _gasCache = { t: now, data: payload };
     res.json(payload);
@@ -500,5 +507,7 @@ router.get('/gas', async (req, res) => {
 // disabled; the Multicall3 driver code is retired. (listBusVouchers remains in voucher.js,
 // dormant, so the bus can be un-parked later if ever wanted.)
 router.get('/bus', (req, res) => res.status(410).json({ error: 'bus_parked', message: 'The LUVbus is parked — claim your gesture yourself, any time.' }));
+
+router.use('/admin', require('./admin'));
 
 module.exports = router;

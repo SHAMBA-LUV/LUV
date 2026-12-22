@@ -75,6 +75,10 @@ function createApp() {
     max: 20, // tighter on the OAuth + login surface
     standardHeaders: true,
     legacyHeaders: false,
+    // Reading who is signed in happens on every page load and moves nothing. Counting it here
+    // meant a few reloads could block a sign-in; the general limiter still covers it.
+    skip: (req) => (req.method === 'GET' && ['/me', '/providers', '/pending'].includes(req.path))
+      || (req.method === 'POST' && ['/logout', '/cancel'].includes(req.path)),
   });
   // (The tight per-client limiter for the sensitive WRITE endpoints lives in routes/airdrop.js,
   // applied per-route, so the read-heavy /airdrop mount is not throttled.)
@@ -121,11 +125,11 @@ function start() {
     // so the CHAIN is what tells us they landed. Expired-unsent vouchers hand their LUV back.
     const drip = require('./actions/drip');
     drip.startReconciler();
-    drip.startSponsorPass(); // no-op unless DRIP_SPONSOR_AUTO_INTERVAL_MS is set
+    drip.startSponsorPass(); // idle until an interval is set on the admin page
     // eslint-disable-next-line no-console
     console.log(`[shambaluv-auth] LUVdrip live: ${config.dripDailyLuv} LUV/day per login-armed 24h window`
       + `, reconcile every ${config.dripReconcileIntervalMs}ms`
-      + `, sponsorship ${config.dripSponsor ? (config.dripSponsorAutoIntervalMs ? `auto every ${config.dripSponsorAutoIntervalMs}ms` : 'on demand') : 'off'}`);
+      + ', settings from the admin page');
   }
   const server = app.listen(config.port, () => {
     // eslint-disable-next-line no-console

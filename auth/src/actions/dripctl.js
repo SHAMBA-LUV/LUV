@@ -30,7 +30,7 @@ async function status(identityKey) {
   if (identityKey) {
     const s = await drip.status(identityKey);
     if (!s.eligible) { console.log(`${identityKey}: no drip yet — it starts at their next sign-in`); return; }
-    const pct = Number((BigInt(s.windowWei) * 10000n) / BigInt(s.capWei)) / 100;
+    const pct = BigInt(s.capWei) === 0n ? 0 : Number((BigInt(s.windowWei) * 10000n) / BigInt(s.capWei)) / 100;
     console.log(`${identityKey}`);
     console.log(`  this window   ${luv(s.windowWei)} of ${luv(s.capWei)} (${pct.toFixed(2)}%)${s.full ? ' — COMPLETE, next million awaits a login' : s.flowing ? ' — flowing' : ''}`);
     console.log(`  window ends   ${new Date(s.windowEndsAt * 1000).toISOString()}`);

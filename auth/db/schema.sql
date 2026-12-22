@@ -177,3 +177,38 @@ ALTER TABLE drip_state ADD COLUMN IF NOT EXISTS held_wei NUMERIC(78, 0) NOT NULL
 ALTER TABLE drip_state ADD COLUMN IF NOT EXISTS wallet TEXT;
 CREATE UNIQUE INDEX IF NOT EXISTS idx_drip_state_wallet ON drip_state (wallet) WHERE wallet IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_identities_email_lower ON identities (lower(email)) WHERE email IS NOT NULL;
+
+-- ── admin: reward settings and the audit log ──────────────────────────────────────────────
+-- reward_settings overrides the environment defaults (src/settings.js validates every value).
+CREATE TABLE IF NOT EXISTS reward_settings (
+    key         TEXT PRIMARY KEY,
+    value       JSONB       NOT NULL,
+    updated_by  TEXT        NOT NULL,
+    updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Append-only: who changed what, and when. Settings, share reviews, sponsored passes, and the
+-- contract transactions the owner sent from the admin page.
+CREATE TABLE IF NOT EXISTS admin_audit (
+    id          BIGSERIAL PRIMARY KEY,
+    at          TIMESTAMPTZ NOT NULL DEFAULT now(),
+    actor       TEXT        NOT NULL,      -- the admin wallet, or 'cli' / 'auto'
+    event       TEXT        NOT NULL,
+    detail      JSONB       NOT NULL DEFAULT '{}'::jsonb
+);
+
+-- Shares credit the LUVdrip tally: status 'credited' means `amount` was added to banked_wei once.
+-- proof_key is the canonical form of the link, so one post counts once however it is written.
+ALTER TABLE action_submissions ADD COLUMN IF NOT EXISTS proof_key TEXT;
+CREATE INDEX IF NOT EXISTS idx_action_submissions_proof ON action_submissions (proof_key);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_action_submissions_credited
+    ON action_submissions (proof_key) WHERE status = 'credited' AND proof_key IS NOT NULL;
+
+-- A row that only holds share credit: it never drips. Wallet sign-ins and second accounts on one
+-- mailbox can earn from shares, but not from the login drip.
+ALTER TABLE drip_state ADD COLUMN IF NOT EXISTS share_only BOOLEAN NOT NULL DEFAULT false;
+
+-- true once a voucher's signature has left this server (given to a participant, or broadcast).
+-- From then on its LUV may only return to the tally after the deadline, never before: releasing
+-- it early would let the same tally be redeemed twice.
+ALTER TABLE drip_redemptions ADD COLUMN IF NOT EXISTS shared BOOLEAN NOT NULL DEFAULT false;

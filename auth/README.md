@@ -188,6 +188,15 @@ auth/
 
 — *Share the ❤️. One real signup, one trillion LUV.*
 
+## Rewards: settings, shares and the admin API
+
+- `src/settings.js`: reward settings saved in `reward_settings`, over the environment defaults, live within 5 seconds.
+- `src/actions/index.js`: shares; approving one adds its award to the drip balance, once.
+- `src/routes/admin.js`: `/airdrop/admin/*`, only for the on-chain owner of the distributor. Every POST must come from `PUBLIC_BASE_URL`, so that must be the site's real origin.
+- Run `npm run migrate` (with the server's environment loaded) before starting this version: it needs the new columns. It is safe to run twice.
+
+See [docs/REWARDS_ADMIN.md](../docs/REWARDS_ADMIN.md).
+
 ---
 
 <sub>made with [LUV ❤](https://luv.pythai.net/)</sub>

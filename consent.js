@@ -20,18 +20,21 @@
     return body;
   };
 
+  // Entering opens the wallet, where the drip has just started; walking away goes home.
   const home = () => { location.href = '/'; };
+  const wallet = () => { location.href = 'app.html'; };
 
   $('enter').addEventListener('click', async () => {
     $('enter').disabled = true;
     $('cancel').disabled = true;
-    msg('entering…');
+    msg('Signing you in…');
     try {
       await j('/auth/enter', { method: 'POST' });
-      msg('welcome ❤ taking you in…', 'ok');
-      home();
+      msg('Opening your wallet…', 'ok');
+      wallet();
     } catch (e) {
-      msg('entry failed: ' + e.message + ' — sign in again from the landing page.', 'err');
+      msg('That didn’t go through. Sign in again.', 'err');
+      $('again').hidden = false;
       $('cancel').disabled = false;
     }
   });
@@ -45,14 +48,16 @@
   (async () => {
     try {
       const p = await j('/auth/pending');
-      $('prov').textContent = p.provider;
-      $('email').textContent = p.email || '(no email shared)';
+      $('prov').textContent = { google: 'Google', github: 'GitHub', discord: 'Discord' }[p.provider] || p.provider;
+      $('email').textContent = p.email || 'not shared';
       $('enter').disabled = false;
-      msg('nothing has been created yet — enter or cancel. this choice expires in 5 minutes.');
+      msg('This choice expires in 5 minutes.');
     } catch (e) {
       $('prov').textContent = '—';
       $('email').textContent = '—';
-      msg('no pending entry. this page is reached from a sign-in — head back to the landing page.', 'err');
+      msg('There’s no sign-in waiting. It may have expired.', 'err');
+      $('again').hidden = false;
+      $('cancel').hidden = true; $('enter').hidden = true;
     }
   })();
 })();

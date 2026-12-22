@@ -25,7 +25,7 @@ const KIND = 'internal.calculation';
 // Rows that represent LUV genuinely earned in the window. 'rejected' and 'failed' are
 // excluded — they were never earned. Everything else (queued/approved/accrued/paid) is
 // counted as earned-but-not-necessarily-settled, and the breakdown says which is which.
-const EARNED_STATUSES = ['queued', 'approved', 'accrued', 'paid', 'submitted', 'confirmed'];
+const EARNED_STATUSES = ['queued', 'approved', 'accrued', 'credited', 'paid', 'submitted', 'confirmed'];
 
 /**
  * Sum LUV earned by one identity over the trailing 24 hours, with a breakdown.

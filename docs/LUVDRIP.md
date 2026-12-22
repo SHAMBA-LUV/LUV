@@ -73,23 +73,36 @@ also where the dashboard's button unlocks.
 drip → COLLECT (free: banks it, clock restarts) → the tally grows → REDEEM (one tx, gas in ETH)
 ```
 
-## The season — 100 days, and then honouring outlives earning
+## No end date
 
-> **Log in daily to collect a million LUV for the next 100 days.** Day 1 is **2026-08-12**;
-> earning ends at **2026-11-20T00:00:00Z** (`DRIP_SEASON_END`).
+The drip is **ongoing** (operator, 2026-12-22). The first 100 days ran from 2026-08-12 to
+2026-11-20; it now continues with no end date.
 
-After that instant **no login arms a new million**. A window already armed **runs its full 24
-hours** — the login that opened it happened inside the season, and that login is what the offer
-was made to.
+The rewards admin page can set a last day, or pause the drip, without a restart
+([`REWARDS_ADMIN.md`](REWARDS_ADMIN.md)). `DRIP_SEASON_END` is only the default, and `0` means none.
+If a last day is ever set:
 
-**WE HONOUR ALL DRIPS.** The season bounds *earning* and nothing else. Every accrued tally stays
-exactly where it is and stays redeemable — self-paid or on the LUVbus — for as long as the rail
-exists. Nothing expires, nothing is swept, nothing must be claimed before a deadline.
-`GET /airdrop/drip` publishes `seasonEndsAt`, `seasonOver` and `seasonDaysLeft`; the dashboard
-counts the days down and, when they run out, says the tally is still yours.
+- after it, no sign-in and no COLLECT starts a new million;
+- a window already running keeps its full 24 hours;
+- **every balance stays** exactly where it is and stays redeemable. Nothing expires.
 
-Belt and braces on-chain: `setDrip(token, 0)` from the distributor console pauses new windows
-there too, and equally leaves every tally redeemable.
+`GET /airdrop/drip` publishes `seasonEndsAt` (null when there is none), `seasonOver` and `paused`.
+
+## Shares join the same balance
+
+An approved share adds its award to `banked_wei`, so one REDEEM delivers the drip and the shares
+together. A share is credited once, a post is credited to one participant, and the daily limit and
+the wait between shares are enforced when it is sent. An award above the admin page's limit
+(1,000,000 LUV by default) cannot be approved, whatever the contract says.
+
+A wallet sign-in earns no drip, but it can earn from shares and redeem them.
+
+## What the page is told
+
+`redeemState` in `GET /airdrop/drip` is one word: `ready`, `below_minimum`, `not_open` (the contract
+cannot redeem, is paused, or trusts another signing key), `unfunded`, `budget_spent` or `unknown`
+(the chain could not be read). `POST /airdrop/redeem` answers `202` with `redeem_pending` when the
+transaction was sent but not yet confirmed; that LUV stays held until the chain gives the answer.
 
 ## One login, one participant — what stops a farm
 

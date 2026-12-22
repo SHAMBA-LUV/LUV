@@ -34,19 +34,11 @@
   var DEFAULT_DAILY = 1000000;                       // ONE MILLION LUV per day
   var RATE = DEFAULT_DAILY / DAY_SEC;                // 11.574074… LUV/s
   var MS_PER_LUV = DAY_MS / DEFAULT_DAILY;           // 86.4 ms — one LUV at a time
-  // the Uniswap USDC → LUV preset — the drip is free, buying is always one tap away
-  var UNISWAP_USDC_LUV = 'https://app.uniswap.org/swap?chain=ethereum' +
-    '&amp;inputCurrency=0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48' +
-    '&amp;outputCurrency=0x2711111111683B8708cb9a48cBf36a51315F8254';
 
   function now() { return Date.now(); }
   function fmt(luv) {
     var whole = Math.floor(luv);
     return whole.toLocaleString('en-US') + (luv - whole).toFixed(2).slice(1);
-  }
-  function fmtWei(weiStr) {              // whole LUV from an 18-dp wei string, exactly
-    try { return (BigInt(weiStr || '0') / 1000000000000000000n).toLocaleString('en-US'); }
-    catch (e) { return '0'; }
   }
   function clock(s) {
     s = Math.max(0, Math.floor(s));
@@ -122,34 +114,53 @@
   /** The accumulated tally the server holds for this participant, in wei (a string). */
   Drip.prototype.accruedWei = function () { return this.state.accruedWei; };
 
+  /** Build the meter once; after that only its text and the bar's width change. */
+  Drip.prototype.build = function () {
+    var el = function (tag, cls, parent) {
+      var n = document.createElement(tag); n.className = cls; if (parent) parent.appendChild(n); return n;
+    };
+    var root = el('div', 'drip-flow');
+    var parts = { root: root };
+    parts.label = el('div', 'drip-label', root);
+    var amt = el('div', 'drip-amt', root);
+    parts.whole = el('span', 'drip-whole', amt);
+    parts.frac = el('span', 'drip-frac', amt);
+    parts.unit = el('span', 'drip-unit', amt); parts.unit.textContent = 'LUV';
+    // the amount ticks many times a second: screen readers get the progress bar instead
+    amt.setAttribute('aria-hidden', 'true');
+    parts.bar = el('div', 'drip-bar', root);
+    parts.bar.setAttribute('role', 'progressbar');
+    parts.bar.setAttribute('aria-label', 'LUVdrip today');
+    parts.bar.setAttribute('aria-valuemin', '0'); parts.bar.setAttribute('aria-valuemax', '100');
+    parts.fill = el('span', '', parts.bar);
+    var foot = el('div', 'drip-meta', root);
+    parts.of = el('span', '', foot); parts.left = el('span', 'drip-left', foot);
+    this.mount.replaceChildren(root);
+    this._parts = parts;
+    this._last = {};
+  };
+  Drip.prototype.put = function (key, node, text) {
+    if (this._last[key] !== text) { this._last[key] = text; node.textContent = text; }
+  };
+
   Drip.prototype.render = function () {
     if (!this.mount) return;
+    if (!this._parts || this._parts.root.parentNode !== this.mount) this.build();
+    var p = this._parts;
     var luv = this.windowLuv();
-    var pct = (luv / this.dailyLuv) * 100;
+    var pct = this.dailyLuv ? (luv / this.dailyLuv) * 100 : 0;
     var flowing = this.flowing();
-    var million = this.dailyLuv.toLocaleString('en-US');
-    var meta;
-    if (!this.state.armed) {
-      meta = '⏸ sign in to start your million — the drip runs for the full 24 hours';
-    } else if (flowing) {
-      meta = '▾ +' + this.rate.toFixed(3) + ' LUV/s · a LUV every ' + MS_PER_LUV.toFixed(1) + ' ms · '
-        + Math.floor(pct) + '% of today’s million · complete in ' + clock(this.remaining());
-    } else {
-      meta = '✓ today’s ' + million + ' LUV is complete — sign in again to start the next million';
-    }
-    this.mount.innerHTML =
-      '<div class="drip-flow' + (flowing ? ' on' : '') + '">' +
-        '<div class="drip-label">' + (flowing ? 'flowing to you' : 'your million a day') + '</div>' +
-        '<div class="drip-amt">' + fmt(luv) + ' <span class="drip-unit">LUV</span>' +
-          '<span class="drip-of"> / ' + million + ' today</span></div>' +
-        '<div class="drip-bar"><span style="width:' + pct.toFixed(3) + '%"></span></div>' +
-        '<div class="drip-meta">' + meta +
-          ' · <span class="drip-mode">a million a day, from logging in</span></div>' +
-        '<div class="drip-tally">accumulated: <b>' + fmtWei(this.state.accruedWei) + ' LUV</b>' +
-          ' — yours, growing, until you deliver it on-chain</div>' +
-      '</div>' +
-      // the flow is free; buying is always one tap away — the Uniswap USDC → LUV preset
-      '<a class="drip-buy" href="' + UNISWAP_USDC_LUV + '" target="_blank" rel="noopener">🦄 buy LUV now · USDC → LUV ❤</a>';
+    var text = fmt(luv);
+    var cut = text.lastIndexOf('.');
+    p.root.className = 'drip-flow' + (flowing ? ' on' : '');
+    this.put('label', p.label, 'LUVdrip today');
+    this.put('whole', p.whole, text.slice(0, cut));
+    this.put('frac', p.frac, text.slice(cut));
+    this.put('of', p.of, 'of ' + this.dailyLuv.toLocaleString('en-US') + ' LUV');
+    this.put('left', p.left, !this.state.armed ? '' : flowing ? clock(this.remaining()) + ' left' : 'Complete');
+    p.fill.style.width = pct.toFixed(2) + '%';
+    var whole = String(Math.floor(pct));
+    if (this._last.now !== whole) { this._last.now = whole; p.bar.setAttribute('aria-valuenow', whole); }
     this.mount.dataset.dripFull = this.full() ? '1' : '';
     if (typeof this.onTick === 'function') { try { this.onTick(this); } catch (e) {} }
   };
@@ -168,7 +179,7 @@
 
   var DVLuvDrip = {
     Drip: Drip, RATE: RATE, MS_PER_LUV: MS_PER_LUV, DAILY: DEFAULT_DAILY, DAY_SEC: DAY_SEC,
-    version: '2.0.0',
+    version: '2.1.0',
     perSecond: function (dailyLuv) { return (dailyLuv || DEFAULT_DAILY) / DAY_SEC; },
     earnedAt: earnedAt,
   };

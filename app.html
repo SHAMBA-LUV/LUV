@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Your LUVwallet — SHAMBA LUV</title>
-<meta name="description" content="Sign in and open your LUVwallet: a sovereign ERC-4337 smart account created for you, the key handed to you, your LUV, the daily LUVdrip, and your LUV card.">
+<meta name="description" content="Sign in to your LUVwallet: 1,000,000 LUV a day from the LUVdrip, your balance, send and receive, and the key to your own wallet.">
 <link rel="canonical" href="https://luv.pythai.net/app.html">
 <meta name="robots" content="noindex,follow">
 <link rel="icon" href="gfx/heart.svg" type="image/svg+xml">
@@ -13,9 +13,9 @@
 <meta property="og:image" content="https://luv.pythai.net/gfx/og-card.png?v=2">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="site.css?v=11">
-<link rel="stylesheet" href="app.css?v=5">
+<link rel="stylesheet" href="app.css?v=6">
 </head>
-<body>
+<body class="opening">
 <nav class="nav"><div class="wrap">
   <a class="brand" href="index.html"><img src="gfx/logo-transparent.png" alt="">SHAMBA LUV</a>
   <a class="link" href="faq.html">FAQ</a>
@@ -25,58 +25,96 @@
   <a class="buy" href="https://app.uniswap.org/swap?chain=mainnet&amp;inputCurrency=0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48&amp;outputCurrency=0x2711111111683B8708cb9a48cBf36a51315F8254" target="_blank" rel="noopener"><img src="gfx/brand/uniswap_icon_white.svg" alt=""><span>Buy LUV</span></a>
 </div></nav>
 <main class="appwrap">
+<section class="ww plain" id="walletwindow" aria-label="LUVwallet">
 
-  <!-- signed out: open your LUVwallet -->
-  <section class="openwallet landing-only plain">
-    <p class="kicker">Your wallet, your key, your LUV</p>
-    <h1>Open your LUVwallet.</h1>
-    <p class="lede">Sign in and a wallet is created for you on Ethereum: an ERC-4337 smart account with its own owner key. The key is yours. Hold the reveal button and it is shown to you once, then you can tell the platform to destroy its copy. From then on nobody but you can move your LUV. That is the cypherpunk4096 handoff: sovereignty over custody, consent over default.</p>
-    <div class="providers" id="providers"><button type="button" data-open-login>sign in to open your wallet</button></div>
-    <p class="small" style="margin-top:14px">Self-hosted sign-in. No wallet vendor, no seed phrase to type. Already hold your own key? Sign in with MetaMask and the platform never holds anything for you.</p>
-    <p class="small"><span class="healthdot" id="healthdot"></span> <small id="healthtext">checking…</small></p>
-  </section>
+  <!-- title bar: one frame for every state -->
+  <header class="ww-bar">
+    <img src="gfx/logo.png" alt="" width="28" height="28">
+    <h1 class="ww-name">LUVwallet</h1>
+    <button class="ww-addr authed-only" id="copyshort" type="button" title="Copy your address"><span id="addrshort">…</span><span class="ww-copy" id="copyshortmsg">Copy</span></button>
+    <span class="ww-state" id="connstate" data-state="wait"><i aria-hidden="true"></i><span id="conntext">Connecting</span></span>
+    <button class="ww-out authed-only" id="logout" type="button">Sign out</button>
+  </header>
+  <p class="sr" id="live" role="status" aria-live="polite"></p>
 
-  <div id="dashboard">
-    <div class="dashhead">
-      <h2>Your LUVwallet</h2>
-      <span class="via">signed in via <span id="youprovider">—</span></span>
+  <!-- opening -->
+  <div class="ww-pane when-opening">
+    <p class="ww-lead">Opening your wallet…</p>
+  </div>
+
+  <!-- signed out -->
+  <div class="ww-pane when-out" id="signin">
+    <p class="ww-note warn" id="signinmsg" hidden></p>
+    <h2>Sign in to start today’s million</h2>
+    <p class="ww-lead">Signing in starts 1,000,000 LUV dripping to you over the next 24 hours. The first time, it also creates your wallet on Ethereum.</p>
+    <div class="providers" id="providers"><span class="muted">Loading sign-in options…</span></div>
+    <p class="taskmsg" id="mmmsg" role="status"></p>
+    <p class="small">You can take the wallet’s key and have our copy destroyed at any time. The daily drip needs a Google or GitHub sign-in; MetaMask opens the wallet and the share rewards.</p>
+  </div>
+
+  <!-- signed in -->
+  <div class="when-in" id="dashboard">
+    <section class="ww-drip" id="droppanel" aria-label="LUVdrip" data-view="loading">
+      <div id="luvdripmeter"></div>
+      <p class="ww-note" id="dropmsg">Reading your LUVdrip…</p>
+      <button class="ww-main" id="dripmain" type="button" disabled>One moment…</button>
+      <p class="ww-reason" id="dripreason"></p>
+      <button class="ww-second" id="dripsecond" type="button" hidden></button>
+      <p class="taskmsg" id="redeemmsg" role="status"></p>
+      <p class="ww-note" id="accheld" hidden></p>
+    </section>
+
+    <dl class="ww-bal">
+      <div><dt>Collected</dt><dd><span id="accluv">…</span> <small>LUV</small></dd><dd class="sub" id="accusd"></dd></div>
+      <div><dt>In your wallet</dt><dd><span id="holdluv">…</span> <small>LUV</small></dd><dd class="sub" id="holdsub"></dd></div>
+    </dl>
+
+    <div class="ww-tabs" role="tablist" aria-label="Wallet sections">
+      <button role="tab" id="tab-wallet" aria-controls="pane-wallet" aria-selected="true" type="button">Wallet</button>
+      <button role="tab" id="tab-share" aria-controls="pane-share" aria-selected="false" tabindex="-1" type="button">Share</button>
+      <button role="tab" id="tab-security" aria-controls="pane-security" aria-selected="false" tabindex="-1" type="button">Security</button>
+      <button role="tab" id="tab-trade" aria-controls="pane-trade" aria-selected="false" tabindex="-1" type="button">Trade</button>
     </div>
 
-    <!-- the LUVwallet card — the card display of LUV -->
-    <div class="wcard" id="wcard">
+    <div class="ww-pane" role="tabpanel" id="pane-wallet" aria-labelledby="tab-wallet" tabindex="0">
       <div class="wgrid">
         <div>
-          <div class="wtitle"><img src="gfx/logo.png" alt=""><div><b>LUVwallet</b><span>ERC-4337 smart account on Ethereum, created for you</span></div></div>
-          <span class="pubkey-label">your address, share it to receive LUV</span>
+          <span class="pubkey-label">Your address on Ethereum</span>
           <div class="walletaddr pub" id="youwallet">provisioning…</div>
-          <div class="wallet-actions">
-            <button class="wact" id="sendbtn" type="button">↑ Send</button>
-            <button class="wact" id="recvbtn" type="button">↓ Receive</button>
+          <div class="row">
+            <button class="wact" id="sendbtn" type="button">Send</button>
+            <button class="wact" id="recvbtn" type="button">Receive</button>
+            <button class="btn" id="copywallet" type="button">Copy address</button>
           </div>
           <div class="row">
-            <button class="btn" id="copywallet" type="button">copy address</button>
-            <a class="btn" id="walletexplorer" href="#" target="_blank" rel="noopener">on Etherscan</a>
-            <a class="btn" id="cardlink" href="card.html" target="_blank" rel="noopener">share my LUV card</a>
+            <a class="btn" id="cardlink" href="card.html" target="_blank" rel="noopener">My LUV card</a>
+            <a class="btn" id="walletexplorer" href="#" target="_blank" rel="noopener">Etherscan</a>
+            <button class="btn" id="addtoken2" type="button" hidden>Add LUV to MetaMask</button>
           </div>
-          <div class="aatag" id="aatag" hidden>ERC-4337 smart account · created for you</div>
           <div class="ownerline" id="ownerline" hidden></div>
-          <div class="balance" id="balance" style="margin-top:14px">…<small> LUV</small></div>
-          <div class="balstate" id="balstate">reading your balance…</div>
-          <div class="balline" id="balline"></div>
-          <div class="row"><button class="btn" id="refreshbal" type="button">refresh</button></div>
         </div>
-        <div><div class="wqr" id="walletqr"></div></div>
+        <div class="wqr" id="walletqr"></div>
       </div>
-      <div class="wfoot">
-        <a class="cp4096" href="https://github.com/cypherpunk4096/standard" target="_blank" rel="noopener">⟁ cypherpunk4096</a>
-        <a class="cp4096" href="https://github.com/cypherpunk4096/LUVwallet" target="_blank" rel="noopener">LUVwallet source</a>
-        <span>made with <a href="https://luv.pythai.net/">LUV ❤</a></span>
-      </div>
+      <p class="small">Signed in with <span id="youprovider">…</span>. Holding LUV earns LUV: 3% of every market trade goes to holders.</p>
     </div>
 
-    <!-- custody: the key is handed to you, then the platform's copy is destroyed -->
+    <div class="ww-pane" role="tabpanel" id="pane-share" aria-labelledby="tab-share" tabindex="0" hidden>
+      <h2>Share LUV, earn LUV</h2>
+      <p>Post about LUV and paste the link here. Once approved, the reward joins the same balance as your LUVdrip. Each post counts once.</p>
+      <div class="row sharebtns">
+        <button class="btn" type="button" id="share-native" hidden>Share…</button>
+        <a class="btn" id="share-x" data-share-task="tweet" href="https://twitter.com/intent/tweet?text=LUV%20is%20priceless%20%E2%9D%A4%201%20LUV%20%3D%3D%201%20LUV%20%E2%80%94%20a%20million%20LUV%20a%20day%20just%20for%20logging%20in.%20HOLD%20LUV%20to%20watch%20LUV%20grow%20%40shambaluv%20%23SHAMBALUV&amp;url=https%3A%2F%2Fluv.pythai.net" target="_blank" rel="noopener">Post on 𝕏</a>
+        <a class="btn" id="share-tg" data-share-task="post" href="https://t.me/share/url?url=https%3A%2F%2Fluv.pythai.net&amp;text=LUV%20is%20priceless%20%E2%9D%A4%201%20LUV%20%3D%3D%201%20LUV%20%E2%80%94%20a%20million%20LUV%20a%20day%20just%20for%20logging%20in.%20HOLD%20LUV%20to%20watch%20LUV%20grow%20%40shambaluv%20%23SHAMBALUV" target="_blank" rel="noopener">Post on Telegram</a>
+        <button class="btn copybtn" type="button" data-copy="LUV is priceless ❤ 1 LUV == 1 LUV — a million LUV a day just for logging in. HOLD LUV to watch LUV grow @shambaluv #SHAMBALUV https://luv.pythai.net">Copy the post</button>
+      </div>
+      <div id="tasklist" class="tasklist"><p class="taskmsg">Loading…</p></div>
+      <h3>Your shares</h3>
+      <div id="mysubs" class="mysubs"><p class="taskmsg">None yet.</p></div>
+    </div>
+
+    <div class="ww-pane" role="tabpanel" id="pane-security" aria-labelledby="tab-security" tabindex="0" hidden>
     <div class="panel pkrow" id="pkrow" hidden>
-      <div class="k">Take custody of your key</div>
+      <h3>Take custody of your key</h3>
       <div class="custody"><span class="state" id="custodystate">custody: the platform holds an encrypted copy</span></div>
       <p class="small">Your owner key was generated on our own infrastructure and stored encrypted with AES-256-GCM. It is shown only while you hold the button, and it is never sent anywhere else.</p>
       <div class="pkfield" id="pkfield">•••• hidden — press &amp; hold to reveal ••••</div>
@@ -93,15 +131,13 @@
         <div class="row"><input id="relinquishconfirm" placeholder="last 6" maxlength="6" autocomplete="off" spellcheck="false"><button class="btn" id="relinquish" type="button">shred the platform's copy · 7 passes</button><span class="taskmsg" id="relinquishmsg"></span></div>
       </div>
     </div>
-
-    <!-- the standard: the client controller — a wallet generated and held on this machine; the platform verifies signatures -->
     <div class="panel" id="clientwallet">
-      <div class="k">Your wallet on this machine — the standard</div>
+      <h3>Your own wallet on this machine</h3>
       <div class="custody"><span class="state" id="cwstate">none on this machine</span></div>
       <p class="small">Client-side compute: the key is generated here, in your browser, encrypted under your passphrase and kept on this machine. The platform never sees it. You prove control by signing a challenge, and from then on LUV is delivered to this address while the platform holds nothing at all.</p>
       <div class="walletaddr" id="cwaddr">no wallet on this machine yet</div>
       <div class="row">
-        <input id="cw-pass" type="password" placeholder="passphrase for this machine" autocomplete="new-password" style="font:inherit;background:var(--surface);color:var(--ink);border:1px solid var(--seam);border-radius:8px;padding:9px 12px;width:26ch">
+        <input id="cw-pass" type="password" placeholder="passphrase for this machine" autocomplete="new-password" class="field" aria-label="passphrase for this machine">
         <button class="bigbtn" id="cw-create" type="button">create my wallet here</button>
         <button class="btn" id="cw-import" type="button">import a key or keystore</button>
       </div>
@@ -118,133 +154,21 @@
       <div class="taskmsg" id="cwmsg"></div>
       <p class="small">Order of operations if the platform still holds a key for you: take it and shred it above, then create or import your own here and bind it. Built to <a href="https://github.com/cypherpunk4096/standard" target="_blank" rel="noopener">cypherpunk4096</a>: sovereignty over custody, verification over trust. Source: <a href="https://github.com/cypherpunk4096/LUVwallet" target="_blank" rel="noopener">LUVwallet</a>.</p>
     </div>
+    </div>
 
-    <!-- the gesture, the LUVdrip, trade, share — the ids the dashboard script drives -->
-    <div class="dashhead">
-      <h2>welcome home <b>bonus</b></h2>
-      <span class="via">✨ your reward awaits ✨ · signed in via <span id="youprovider">—</span></span>
+    <div class="ww-pane" role="tabpanel" id="pane-trade" aria-labelledby="tab-trade" tabindex="0" hidden>
+      <h2>Trade LUV on Uniswap</h2>
+      <p>Set slippage to 10%. Market trades carry a 5% fee, and the pool is still small enough that a trade moves the price.</p>
+      <div class="row">
+        <a class="uni-cta" data-luv-emit href="https://app.uniswap.org/swap?chain=mainnet&amp;inputCurrency=0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48&amp;outputCurrency=0x2711111111683B8708cb9a48cBf36a51315F8254" target="_blank" rel="noopener"><img src="gfx/brand/uniswap_icon_white.svg" alt="" width="18" height="18"> Buy LUV on Uniswap</a>
+        <a class="btn" href="chart.html">See the chart</a>
+      </div>
+      <p class="small">Sending LUV from wallet to wallet has no fee.</p>
     </div>
-    <div class="panel">
-      <div class="k">Your gesture</div>
-      <div class="congrats" id="congrats" hidden>🎉 Welcome home ❤ — your <b>1,000,000,000,000 LUV</b> is reserved</div>
-      <div class="congratssub" id="congratssub" hidden><b>We're proud of you.</b> It's recorded and waiting with your name on it — claim it whenever you like. No rush, and it never expires.</div>
-      <div class="ethclaimrow" id="ethclaimrow" hidden style="flex-direction:column;align-items:stretch;gap:8px">
-        <label style="font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim)">receive address <span style="text-transform:none;letter-spacing:0">(optional — defaults to your LUV wallet)</span></label>
-        <input id="recipientinput" type="text" placeholder="0x… — leave blank to use your created wallet" spellcheck="false" autocomplete="off"
-          style="font-family:var(--mono);font-size:13px;padding:11px 13px;border-radius:8px;border:1px solid var(--seam);background:var(--ink);color:var(--cream)">
-        <button class="claimnow" id="claimsponsored" type="button">🎁 Claim my 1,000,000,000,000 LUV — FREE ❤</button>
-        <span class="taskmsg" id="ethclaimmsg">gas is on us — no ETH needed. One tap and your trillion is delivered.</span>
-        <button class="btn" id="ethclaim" type="button" style="align-self:center" hidden>or claim yourself with your own ETH</button>
-        <div class="gasest" id="gasest" hidden></div>
-      </div>
-      <div class="timeline" id="timeline">
-        <div class="step" data-step="reserved"><div class="t">reserved</div><div class="d">Your trillion is recorded and waiting for you.</div></div>
-        <div class="step" data-step="submitted"><div class="t">claiming</div><div class="d">Your claim is on-chain, awaiting confirmation.</div></div>
-        <div class="step" data-step="confirmed"><div class="t">delivered</div><div class="d">1 trillion LUV is in your wallet.</div></div>
-      </div>
-      <div class="statusline" id="statusline">checking your gesture…</div>
-    </div>
-    <div class="panel" style="margin-top:16px" id="droppanel" hidden>
-      <div class="k">the LUVdrip — flowing to you now</div>
-
-      <!-- the live flow, and the act that banks it, side by side: you collect what you watch -->
-      <div class="flowrow">
-        <div id="luvdripmeter" class="flowmeter"></div>
-        <button class="bigbtn collect" id="dripcollectbtn" type="button" data-luv-emit disabled><b class="cbig">COLLECT</b> your LUV every 24 hrs</button>
-      </div>
-      <div class="collecthint" id="collecthint">free, and your million restarts the moment you press it</div>
-      <div class="collecthint" style="margin-top:4px">COLLECT banks your flow <b style="color:var(--cream)">here</b>, in your tally · <b style="color:var(--rose)">REDEEM</b> is the separate step that moves the tokens <b style="color:var(--cream)">into your wallet</b>, on chain</div>
-      <div id="dropclockrow" style="font-family:var(--mono);font-size:13px;color:var(--dim);margin-top:10px" hidden>
-        today's million completes in <b id="dropcount" style="color:var(--gold);font-size:18px;letter-spacing:.08em">--:--:--</b>
-      </div>
-      <div class="taskmsg" id="dropseason" hidden></div>
-      <div class="taskmsg" id="dropmsg">checking your LUVdrip…</div>
-      <div class="taskmsg ok" id="dropfull" hidden>🎁 <b>today's 1,000,000 LUV is complete</b> — saved to your tally · <b>sign in again to start the next million</b> · thanks a million ❤
-        <a href="https://twitter.com/intent/tweet?text=the%20LUVdrip%20is%20flowing%20%E2%80%94%20a%20million%20LUV%20a%20day%20just%20for%20logging%20in%20%E2%9D%A4%20HOLD%20LUV%20to%20watch%20LUV%20grow%20%40shambaluv%20%23SHAMBALUV%20https%3A%2F%2Fluv.pythai.net" target="_blank" rel="noopener">𝕏 tweet to earn more LUV →</a></div>
-
-      <div class="holdrow">
-        <div class="holdcard lead">
-          <div class="hk">collected — yours, waiting</div>
-          <div class="hv"><span id="accluv">—</span><span class="hu"> LUV</span></div>
-          <div class="hsub" id="accusd"></div>
-        </div>
-        <div class="holdcard">
-          <div class="hk">in your wallet — on chain</div>
-          <div class="hv"><span id="holdluv">—</span><span class="hu"> LUV</span></div>
-          <div class="hsub" id="holdsub">delivered and yours to hold</div>
-        </div>
-      </div>
-
-      <div style="margin-top:12px;font-size:14px"><b id="dropreward" style="color:var(--rose)">1,000,000</b> LUV a day — dripping at <b style="color:var(--gold)">11.574 LUV/s</b> for a <b>full 24 hours</b> from your log in ❤</div>
-      <div style="color:var(--dim);font-size:13px"><b style="color:var(--cream)">Logging in earns the million.</b> The drip keeps running whether or not this tab is open. <b style="color:var(--cream)">COLLECT</b> banks what has flowed and starts your million over from that moment — free, and yours to press whenever you like. <b style="color:var(--cream)">REDEEM</b> is the only step that touches the chain, so it is the only one that costs gas.</div>
-
-      <!-- and underneath it all: the one step that reaches the chain -->
-      <div class="redeemfoot">
-        <div class="rf-k">REDEEM — the separate step that <b>moves your LUV into your wallet</b></div>
-        <div class="rf-note">Collecting banks your flow in the tally above; it does not move a token. <b>REDEEM sends it
-          on chain</b>, out of the ledger and into the wallet you hold — where it is yours to send, hold, or trade, and
-          where reflections start growing it. Two acts, deliberately separate: collect as often as you like, redeem when
-          you want the tokens in hand.</div>
-        <button class="bigbtn redeem wide" id="redeemsponsorbtn" type="button" disabled>🚌 REDEEM on the LUVbus
-          <small>moves your LUV into your wallet · no ETH needed · the bus pays the gas</small></button>
-        <div class="sponsorline">or send it yourself, from a wallet that holds ETH:
-          <button class="btn" id="redeemselfbtn" type="button" disabled style="font-size:12px;padding:6px 12px">💎 REDEEM with my own ETH</button></div>
-        <div style="color:var(--dim);font-size:13px;margin-top:8px;font-family:var(--mono)" id="accgas">estimating the redeem gas…</div>
-        <div class="taskmsg" id="accheld" hidden></div>
-        <div class="taskmsg" id="redeemmsg"></div>
-      </div>
-      <div style="margin-top:10px;color:var(--dim);font-size:13px"><b style="color:var(--gold)">HOLD LUV to watch LUV grow</b> — 3% of every trade reflects to every holder, automatically ❤</div>
-    </div>
-    <div class="panel" style="margin-top:16px" id="tradepanel">
-      <div class="k">Trade LUV</div>
-      <div class="comingsoon" style="border-color:#FF007A">🦄 <b>LUV is live on Uniswap</b> — buy &amp; sell the gesture on the open market ❤
-        <span>Trade the LUV/ETH pair directly. Set slippage to <b>10%</b>: LUV carries a 5% reflection fee and a young pool moves when you enter it.</span>
-      </div>
-      <div class="row" style="margin-top:12px">
-        <a class="uni-cta" data-luv-emit href="https://app.uniswap.org/swap?chain=mainnet&amp;inputCurrency=0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48&amp;outputCurrency=0x2711111111683B8708cb9a48cBf36a51315F8254" target="_blank" rel="noopener"><img src="gfx/brand/uniswap_icon_white.svg" alt="" style="width:18px;height:18px"> Buy LUV on Uniswap</a>
-      <a class="addmm btn" href="#add-to-metamask" role="button"><img src="gfx/brand/metamask-fox.svg" alt="" style="width:18px;height:18px">Add LUV to MetaMask</a>
-        <a class="btn" href="chart.html">the chart</a>
-      </div>
-    </div>
-    <div class="panel" style="margin-top:16px" id="taskspanel">
-      <div class="k">share the LUV — and add to your LUVdrip</div>
-      <p class="sharelede"><b>Sharing is caring.</b> Post about LUV, paste the link back here, and the reward joins
-        <b>the same tally as your LUVdrip</b> — one REDEEM later moves both into your wallet. Each link counts once.</p>
-      <ol class="sharesteps">
-        <li><span class="sn">1</span><span>post — one tap</span>
-          <span class="row sharebtns">
-            <button class="btn" type="button" id="share-native" hidden>share…</button>
-            <a class="btn" id="share-x" data-share-task="tweet" href="https://twitter.com/intent/tweet?text=LUV%20is%20priceless%20%E2%9D%A4%201%20LUV%20%3D%3D%201%20LUV%20%E2%80%94%20a%20million%20LUV%20a%20day%20just%20for%20logging%20in.%20HOLD%20LUV%20to%20watch%20LUV%20grow%20%40shambaluv%20%23SHAMBALUV&amp;url=https%3A%2F%2Fluv.pythai.net" target="_blank" rel="noopener">𝕏 post</a>
-            <a class="btn" id="share-tg" data-share-task="post" href="https://t.me/share/url?url=https%3A%2F%2Fluv.pythai.net&amp;text=LUV%20is%20priceless%20%E2%9D%A4%201%20LUV%20%3D%3D%201%20LUV%20%E2%80%94%20a%20million%20LUV%20a%20day%20just%20for%20logging%20in.%20HOLD%20LUV%20to%20watch%20LUV%20grow%20%40shambaluv%20%23SHAMBALUV" target="_blank" rel="noopener">Telegram</a>
-            <a class="btn" id="share-card" data-share-task="post" href="card.html" target="_blank" rel="noopener">my LUV card</a>
-            <button class="btn copybtn" type="button" data-copy="LUV is priceless ❤ 1 LUV == 1 LUV — a million LUV a day just for logging in. HOLD LUV to watch LUV grow @shambaluv #SHAMBALUV https://luv.pythai.net">copy the post</button>
-          </span></li>
-        <li><span class="sn">2</span><span>paste your post's link — the form opens on the right task after you post</span></li>
-      </ol>
-      <div id="tasklist" class="tasklist"><div class="taskmsg">opening the share desk…</div></div>
-      <div class="k" style="margin-top:14px">your shares</div>
-      <div id="mysubs" class="mysubs"><div class="taskmsg">none yet — your first post starts it</div></div>
-      <p class="taskmsg">Rewards and daily limits come from the registry and are shown on each task. Paid on chain through the
-        IncentiveDistributor at REDEEM, once the distributor is funded — <a href="faq.html#drop">where that stands</a>.</p>
-    </div>
-    <div class="dashfoot">
-      <button class="btn" id="addtoken2" type="button" hidden>add LUV to MetaMask</button>
-      <button class="btn" id="logout" type="button">sign out</button>
-    </div>
-    <!-- ids the dashboard script still addresses from the first site, kept so nothing throws -->
-    <div class="compat" aria-hidden="true"><span id="strip"><span id="statebadge"></span><span id="luvaddr"></span><button id="copyaddr" type="button"></button><a id="explorelink" href="#"></a><button id="addtoken" type="button"></button></span><span id="claimed-count"><b id="claimed-n"></b></span><button id="connectbtn" type="button"></button><button id="collectword" type="button"></button><button id="collectbtn" type="button"></button><button id="loginbtn" type="button"></button></div>
   </div>
+</section>
 </main>
 
-<div id="loginmodal" role="dialog" aria-modal="true" aria-labelledby="modaltitle">
-  <div class="modalcard">
-    <h3 id="modaltitle">Open your LUVwallet</h3>
-    <div class="sub">sign in and your wallet is created, then handed to you</div>
-    <div class="modalproviders" id="modalproviders"><div class="soon">the sign-in desk is waking up…</div></div>
-    <button class="btn close" id="modalclose" type="button">close</button>
-    <div class="fine">self-hosted sign-in · your wallet is yours · no third-party wallet vendor</div>
-  </div>
-</div>
 <div class="wmodal" id="recvmodal" role="dialog" aria-modal="true">
   <div class="modalcard"><h3>Receive LUV</h3><div class="sub">send LUV or ETH to this address on Ethereum mainnet</div>
     <div class="walletaddr" id="recv-addr">…</div>
@@ -268,8 +192,8 @@
 <script src="substrate/qrcode.js?v=1"></script>
 <script src="substrate/ethers.umd.min.js?v=6.13.4"></script>
 <script src="luvwallet.js?v=1"></script>
-<script src="substrate/luv-drip.js?v=3"></script>
-<script src="luv.app.js?v=51"></script>
+<script src="substrate/luv-drip.js?v=4"></script>
+<script src="luv.app.js?v=52"></script>
 <script src="app.js?v=5"></script>
 <script src="site.js?v=14"></script>
 </body>
