@@ -221,3 +221,19 @@ h1 [data-luv-tick].up{color:var(--verified)} h1 [data-luv-tick].dn{color:#ff7b9c
 /* each green check opens the live component it proves, in the cockpit (the text beside it opens the chain record) */
 .acts .ck{color:var(--verified);text-decoration:none;border:1px solid rgba(14,203,129,.45);border-radius:999px;width:1.6em;height:1.6em;line-height:1.5em;display:inline-block;font-weight:800;transition:background .15s,box-shadow .15s}
 .acts .ck:hover,.acts .ck:focus-visible{background:rgba(14,203,129,.16);box-shadow:0 0 0 3px rgba(14,203,129,.35);outline:0}
+
+/* the LUVdrip on the landing page: the wallet window's frame, one action */
+.dripband{padding:0 0 clamp(36px,6vw,72px);border-top:0}
+.dripcard{border:1px solid #4a3767;border-radius:16px;background:var(--surface);overflow:hidden}
+.dripcard-bar{display:flex;align-items:center;gap:10px;padding:12px 20px;background:var(--raised);border-bottom:1px solid #4a3767;font-weight:600}
+.dripcard-bar img{border-radius:50%}
+.dripcard-body{display:grid;grid-template-columns:1fr auto;gap:20px 40px;align-items:center;padding:clamp(20px,3vw,32px)}
+.dripcard-body p+p{margin-top:10px}
+.dripcard-go{display:flex;align-items:center;justify-content:center;min-height:54px;padding:10px 26px;border-radius:10px;background:var(--gold);color:#241800;font-weight:700;font-size:1.05rem;text-decoration:none}
+.dripcard-go:hover{background:var(--gold-2);color:#241800}
+@media (max-width:760px){.dripcard-body{grid-template-columns:1fr}}
+.campaign{border-top:1px solid #4a3767;background:var(--ground)}
+.dripcard-go.quiet{background:none;border:1px solid var(--gold);color:var(--ink)} .dripcard-go.quiet:hover{background:var(--raised);color:#fff}
+.luvval{display:flex;flex-wrap:wrap;gap:12px 40px;margin:16px 0 10px}
+.luvval dt{color:var(--muted);font-size:.9rem} .luvval dd{font-size:1.35rem;font-weight:600;color:var(--gold-2);overflow-wrap:anywhere}
+@media (max-width:640px){.nav .brand{font-size:0;gap:0}}

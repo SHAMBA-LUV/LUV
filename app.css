@@ -134,3 +134,4 @@ body:not(.opening) .when-opening,body:not(.out) .when-out,body:not(.in) .when-in
 input:focus-visible,select:focus-visible,[role=tab]:focus-visible,a.btn:focus-visible{outline:2px solid var(--verified);outline-offset:2px}
 /* on a phone the Trade tab is the way to buy; the nav keeps to one line */
 @media (max-width:640px){.nav .buy{display:none}.nav .brand{font-size:0;gap:0}}
+#sharetotal{margin-top:18px;font-weight:600}

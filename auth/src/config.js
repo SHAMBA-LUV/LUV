@@ -88,7 +88,9 @@ const config = {
   dailyLoginGate: bool('ACTIONS_DAILY_LOGIN_GATE', true),
   // The most LUV one approved share may credit. A registry reward above it is refused, so a
   // contract still carrying its trillion-scale seed values cannot overpay.
-  shareMaxRewardLuv: parseInt(opt('SHARE_MAX_REWARD_LUV', '1000000'), 10),
+  shareMaxRewardLuv: parseInt(opt('SHARE_MAX_REWARD_LUV', '100000000000'), 10),
+  // Shares one wallet may send in a UTC day, every award together. Ten at 100 billion = a trillion.
+  shareDailyTotal: parseInt(opt('SHARE_DAILY_TOTAL', '10'), 10),
 
   // ── the LUVdrip: A MILLION LUV A DAY, EARNED BY LOGGING IN ──
   // A real sign-in arms a 24-hour window in which DRIP_DAILY_LUV drips continuously against

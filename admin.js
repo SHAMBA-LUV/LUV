@@ -45,10 +45,15 @@
     if (!/^\d{1,10}$/.test(s) || Number(s) > max) throw new Error('Enter a whole number for ' + what + '.');
     return Number(s);
   }
+  function toSecs(text) {
+    const h = Number(text); if (String(text).trim() === '' || !(h >= 0 && h <= 8760)) throw new Error('Enter the hours between shares.');
+    return Math.round(h * 3600);
+  }
   const short = (a) => (a ? a.slice(0, 6) + '…' + a.slice(-4) : 'none');
   const when = (t) => (t ? new Date(t).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : 'never');
   const hrs = (s) => String(Number((s / 3600).toFixed(4)));
   const MILLION = 1000000n * WEI;
+  const UNSET_CAP = 10n ** 30n; // what a contract is deployed with: nobody has chosen a cap yet
 
   // ── server ─────────────────────────────────────────────────────────────────
   const WHY = {
@@ -205,7 +210,9 @@
   const failed = (pane, e) => pane.replaceChildren(el('p', { class: 'ww-note warn' }, explain(e)), button('Try again', () => show(tab)));
 
   const NAMES = { welcome: 'First sign-in', tweet: 'Post on 𝕏', post: 'Post anywhere else', interaction: 'Reply, repost or star', return: 'Daily return' };
-  const TERMS = { welcome: [MILLION, 0, 0, true, true], tweet: [MILLION, 3, 28800, false, true], post: [MILLION, 3, 28800, false, true] };
+  // A task pays a tenth of a trillion; ten in a day, all awards together, make one trillion.
+  const TASK = 100000n * MILLION;
+  const TERMS = { welcome: [MILLION, 0, 0, true, true], tweet: [TASK, 10, 300, false, true], post: [TASK, 10, 300, false, true], interaction: [TASK, 10, 300, false, true] };
 
   // ── tabs ───────────────────────────────────────────────────────────────────
   const views = {
@@ -221,7 +228,7 @@
         el('ul', { class: 'checks' },
           check(c.redeemRail, 'The contract can redeem', c.redeemRail ? 'Redeeming is built in.' : 'The contract in use was made before redeeming existed and can’t be upgraded. A new one is needed.', 'contract', 'Set up a new contract'),
           check(same(c.signer, o.platformSigner), 'The site’s signing key is set', same(c.signer, o.platformSigner) ? short(c.signer) : 'The contract trusts ' + short(c.signer) + '; the site signs with ' + short(o.platformSigner) + '.', 'contract', 'Open Contract'),
-          check(!!c.maxRewardPerTx && BigInt(c.maxRewardPerTx) > 0n && BigInt(c.maxRewardPerTx) < 10n ** 30n && !!c.redeemBudgetPerDay && BigInt(c.redeemBudgetPerDay) > 0n, 'Payouts are capped', 'Per redeem: ' + luv(c.maxRewardPerTx) + '. Per day: ' + (c.redeemBudgetPerDay === null ? 'not available on this contract' : BigInt(c.redeemBudgetPerDay) === 0n ? 'no limit' : luv(c.redeemBudgetPerDay)) + '.', 'contract', 'Open Contract'),
+          check(!!c.maxRewardPerTx && BigInt(c.maxRewardPerTx) > 0n && BigInt(c.maxRewardPerTx) !== UNSET_CAP && !!c.redeemBudgetPerDay && BigInt(c.redeemBudgetPerDay) > 0n, 'Payouts are capped', 'Per redeem: ' + luv(c.maxRewardPerTx) + '. Per day: ' + (c.redeemBudgetPerDay === null ? 'not available on this contract' : BigInt(c.redeemBudgetPerDay) === 0n ? 'no limit' : luv(c.redeemBudgetPerDay)) + '.', 'contract', 'Open Contract'),
           check(!over.length, 'Share awards are a sensible size', over.length ? over.map((a) => (NAMES[a.name] || a.name) + ' pays ' + luv(a.reward)).join('; ') + '. Approving these is blocked.' : 'All within ' + luv(max) + ' a share.', 'awards', 'Fix in Awards'),
           check(o.token.feeExempt === true, 'Payouts arrive whole', o.token.feeExempt ? 'The contract is exempt from the LUV trade fee.' : 'The contract isn’t exempt from the LUV trade fee yet.', 'contract', 'Open Contract'),
           check(c.luvBalance !== null && BigInt(c.luvBalance) >= owed && BigInt(c.luvBalance) > 0n, 'The contract holds enough LUV', 'Holds ' + luv(c.luvBalance) + '; people are owed ' + luv(owed) + '.', 'contract', 'Open Contract'),
@@ -247,8 +254,7 @@
         const inTerms = !terms || (a.reward === terms[0] && a.dailyLimit === terms[1] && a.cooldown === terms[2] && a.oneTime === terms[3] && a.active === terms[4]);
         const save = button('Review and sign', (e) => run(e.target, async () => {
           const reward = toWei(amount.value); const lim = toInt(limit.value, 1e6, 'the daily limit');
-          const hours = Number(cool.value); if (!(hours >= 0 && hours <= 8760)) throw new Error('Enter the hours between shares.');
-          const secs = Math.round(hours * 3600);
+          const secs = toSecs(cool.value);
           const line = (was, now) => (was === now ? now + ' (no change)' : was + ' → ' + now);
           const yn = (b) => (b ? 'yes' : 'no'); const lim$ = (n) => (n ? n + ' a day' : 'no limit');
           await transact({
@@ -272,7 +278,7 @@
           await transact({ title: 'Change the daily drip', label: 'daily drip set to ' + luv(v), rows: [['Per day', luv(t.perDay) + ' → ' + luv(v)]], warning: v === 0n ? 'Zero stops new drips. Balances stay as they are.' : 'Drips already running keep the amount they started with.', call: onDist('setDrip'), args: [session.token, v] });
         }), 'btn', !t.rail)),
         t.rail ? '' : el('p', { class: 'warnline' }, 'This contract has no drip rate, so the site uses its own figure of 1,000,000 LUV a day. Set up a new contract to change it here.'),
-        el('h2', {}, 'Awards'), el('p', { class: 'ww-note' }, 'Approved shares add to the same balance as the drip. Each change is a transaction you sign.'), ...rows);
+        el('h2', {}, 'Awards'), el('p', { class: 'ww-note' }, 'Approved shares add to the same balance as the drip. One wallet can send ' + (settings.share_daily_total || 'any number of') + ' a day, all awards together. Each change is a transaction you sign.'), ...rows, ...newAward(t, max));
     },
 
     async drip(pane) {
@@ -317,6 +323,7 @@
         row('sponsor_auto_minutes', 'Automatic pass', 'Redeem for everyone who can, this often. 0 is off; otherwise 10 or more.', num('sponsor_auto_minutes'), 'minutes'),
         el('h2', {}, 'Shares'),
         row('share_max_reward_luv', 'Most one share can credit', 'A guard against a wrong amount on the contract.', num('share_max_reward_luv'), 'LUV'),
+        row('share_daily_total', 'Shares a day per wallet', 'All awards together. Ten at 100 billion LUV make one trillion. 0 is no limit.', num('share_daily_total')),
         row('share_daily_login', 'Need a sign-in that day', 'Shares count only on days the person signs in.', tick('share_daily_login')),
         row('share_auto_approve', 'Approve automatically', 'Skips the Review tab.', tick('share_auto_approve')),
         el('div', { class: 'row' }, save));
@@ -385,22 +392,30 @@
     async contract(pane) {
       pane.replaceChildren(el('p', { class: 'muted' }, 'Reading the contract…'));
       let t; try { t = await readTarget(); } catch (e) { failed(pane, e); return; }
-      const key = overview.platformSigner; const off = (name) => { const a = t.actions.find((x) => x.name === name); return !a || !a.active; };
+      const key = overview.platformSigner;
       const termsOk = Object.entries(TERMS).every(([n, x]) => { const a = t.actions.find((y) => y.name === n); return a && a.reward === x[0] && a.dailyLimit === x[1] && a.cooldown === x[2] && a.oneTime === x[3] && a.active === x[4]; });
-      const CAP = 10n ** 27n; const BUDGET = 10n ** 28n;
+      const CAP = 10n ** 31n; const BUDGET = 10n ** 32n; // ten full days for one person · a hundred full days for everyone
       const mineIsTokenOwner = same(t.tokenOwner, session.address);
       const steps = [
         [t.rail, 'Use a contract that can redeem', t.rail ? 'This one can.' : 'This contract can’t redeem or be upgraded. Deploy the new one; you become its owner.', () => deploy(key), 'Deploy'],
         [same(t.signer, key), 'Trust the site’s signing key', short(t.signer), () => transact({ title: 'Set the signing key', label: 'signing key set to ' + short(key), rows: [['Key', short(t.signer) + ' → ' + key]], call: onDist('setSigner'), args: [key] }), 'Set key'],
-        [t.cap > 0n && t.cap <= CAP, 'Cap one redeem', t.cap === 0n ? 'No limit.' : luv(t.cap), () => transact({ title: 'Cap one redeem', label: 'redeem cap set to ' + luv(CAP), rows: [['Most per redeem', luv(t.cap) + ' → ' + luv(CAP)]], call: onDist('setMaxRewardPerTx'), args: [CAP] }), 'Set 1 billion'],
-        [t.budget > 0n, 'Cap one day', t.budget === null ? 'Not available on this contract.' : t.budget === 0n ? 'No limit.' : luv(t.budget) + ', ' + luv(t.left) + ' left today.', () => transact({ title: 'Cap one day', label: 'daily redeem budget set to ' + luv(BUDGET), rows: [['Most per day, everyone together', luv(t.budget) + ' → ' + luv(BUDGET)]], call: onDist('setRedeemBudgetPerDay'), args: [BUDGET] }), 'Set 10 billion'],
-        [termsOk, 'Set the awards to the published terms', termsOk ? '1,000,000 LUV each.' : 'First sign-in, 𝕏 posts and other posts at 1,000,000 LUV. One signature each.', () => applyTerms(t), 'Set awards'],
-        [off('interaction'), 'Switch “Reply, repost or star” off', off('interaction') ? 'Off, until you choose an amount in Awards.' : 'On.', () => transact({ title: 'Switch off “Reply, repost or star”', label: 'award interaction switched off', rows: [['On', 'yes → no']], call: onDist('setActionActive'), args: ['interaction', false] }), 'Switch off'],
+        [t.cap > 0n && t.cap !== UNSET_CAP, 'Cap one redeem', t.cap === 0n ? 'No limit.' : luv(t.cap), () => transact({ title: 'Cap one redeem', label: 'redeem cap set to ' + luv(CAP), rows: [['Most per redeem', luv(t.cap) + ' → ' + luv(CAP)]], call: onDist('setMaxRewardPerTx'), args: [CAP] }), 'Set 10 trillion'],
+        [t.budget > 0n, 'Cap one day', t.budget === null ? 'Not available on this contract.' : t.budget === 0n ? 'No limit.' : luv(t.budget) + ', ' + luv(t.left) + ' left today.', () => transact({ title: 'Cap one day', label: 'daily redeem budget set to ' + luv(BUDGET), rows: [['Most per day, everyone together', luv(t.budget) + ' → ' + luv(BUDGET)]], call: onDist('setRedeemBudgetPerDay'), args: [BUDGET] }), 'Set 100 trillion'],
+        [termsOk, 'Set the awards to the published terms', termsOk ? '100 billion LUV a task, 1,000,000 for a first sign-in.' : 'Each task at 100,000,000,000 LUV, a tenth of a trillion. First sign-in at 1,000,000 LUV. One signature each.', () => applyTerms(t), 'Set awards'],
         [t.feeExempt === true, 'Exempt it from the LUV trade fee', t.feeExempt ? 'Payouts arrive whole.' : mineIsTokenOwner ? 'Otherwise a payout could lose 5%.' : 'Only the LUV token’s owner can do this.', () => transact({ title: 'Exempt the contract from the trade fee', label: 'fee exemption for ' + short(target), rows: [['Exempt', target]], call: onToken('setFeeExemption'), args: [target, true] }), 'Exempt', !mineIsTokenOwner],
         [t.maxTxExempt === true, 'Exempt it from the transfer limit', t.maxTxExempt ? 'Any size can be sent in one go.' : 'So funding and payouts aren’t blocked by size.', () => transact({ title: 'Exempt the contract from the transfer limit', label: 'transfer limit exemption for ' + short(target), rows: [['Exempt', target]], call: onToken('setMaxTxExemption'), args: [target, true] }), 'Exempt', !mineIsTokenOwner],
       ];
+      const signKey = el('input', { id: 'newkey', class: 'mono', value: t.signer });
+      const limitRow = (id, label, now, fn, title, record) => {
+        const i = el('input', { id: 'new' + id, inputMode: 'numeric', value: now === 0n ? '' : group(now / WEI), placeholder: now === 0n ? 'No limit' : '' });
+        return el('div', { class: 'inline' }, el('label', { htmlFor: i.id }, label, i), button('Review and sign', (e) => run(e.target, async () => {
+          const v = toWei(i.value); if (v === 0n) { i.focus(); throw new Error('Zero would mean no limit at all. Enter an amount.'); }
+          if (v === now) { notice('Nothing has changed.'); return; }
+          await transact({ title: 'Change “' + title + '”', label: record + luv(v), rows: [[title, (now === 0n ? 'no limit' : luv(now)) + ' → ' + luv(v)]], warning: v < TASK ? 'That is less than one task pays, so redeems would arrive in pieces or not at all.' : '', call: onDist(fn), args: [v] });
+        })));
+      };
       const wired = steps.every((s) => s[0]); const first = steps.findIndex((s) => !s[0]);
-      const amount = el('input', { id: 'fundamt', inputMode: 'numeric', placeholder: '1,000,000,000' });
+      const amount = el('input', { id: 'fundamt', inputMode: 'numeric', placeholder: '10,000,000,000,000' });
       const outAmt = el('input', { id: 'outamt', inputMode: 'numeric' }); const outTo = el('input', { id: 'outto', class: 'mono', value: session.address });
       const fund = button('Review and sign', (e) => run(e.target, async () => {
         const v = toWei(amount.value); if (v === 0n) throw new Error('Enter an amount.'); if (v > t.mine) throw new Error('Your wallet holds ' + luv(t.mine) + '.');
@@ -412,6 +427,14 @@
         el('h2', {}, 'Fund'), el('p', { class: 'ww-note' }, 'Holds ' + luv(t.balance) + '. People are owed ' + luv(BigInt(overview.tally.banked) + BigInt(overview.tally.held)) + '. Your wallet holds ' + luv(t.mine) + '.', wired ? '' : ' Finish the steps above first; funding comes last.'),
         el('div', { class: 'inline' }, el('label', { htmlFor: 'fundamt' }, 'Amount (LUV)', amount), fund),
         wired && !same(target, session.distributor) ? el('p', { class: 'ww-note' }, 'When it is funded, the site’s server has to be pointed at ', el('span', { class: 'mono' }, target), ' (INCENTIVE_DISTRIBUTOR_ADDRESS) and restarted.') : '',
+        el('h2', {}, 'Limits and signing key'),
+        limitRow('cap', 'Most per redeem (LUV)', t.cap, 'setMaxRewardPerTx', 'Most per redeem', 'redeem cap set to '),
+        t.budget === null ? '' : limitRow('budget', 'Most per day, everyone together (LUV)', t.budget, 'setRedeemBudgetPerDay', 'Most per day', 'daily redeem budget set to '),
+        el('div', { class: 'inline' }, el('label', { htmlFor: 'newkey' }, 'Signing key address', signKey), button('Review and sign', (e) => run(e.target, async () => {
+          const a = signKey.value.trim(); if (!E.isAddress(a) || same(a, E.ZeroAddress)) throw new Error('That isn’t an address.');
+          if (same(a, t.signer)) { notice('Nothing has changed.'); return; }
+          await transact({ title: 'Change the signing key', label: 'signing key set to ' + short(a), rows: [['From', t.signer], ['To', E.getAddress(a)]], warning: same(a, key) ? '' : 'The site signs with ' + short(key) + '. With any other key here, nobody can redeem until the server uses it too.', call: onDist('setSigner'), args: [E.getAddress(a)] });
+        }))),
         el('h2', {}, 'Pause and withdraw'),
         el('div', { class: 'row' }, button(t.paused ? 'Resume payouts' : 'Pause payouts', (e) => run(e.target, () => transact({ title: t.paused ? 'Resume payouts' : 'Pause payouts', label: t.paused ? 'payouts resumed' : 'payouts paused', rows: [['Paused', (t.paused ? 'yes → no' : 'no → yes')]], warning: t.paused ? '' : 'Nobody can redeem while paused. Balances are kept.', call: onDist('setPaused'), args: [!t.paused] })), t.paused ? 'btn' : 'btn danger')),
         el('div', { class: 'inline two' }, el('label', { htmlFor: 'outamt' }, 'Withdraw (LUV)', outAmt), el('label', { htmlFor: 'outto' }, 'To', outTo), button('Review and sign', (e) => run(e.target, async () => {
@@ -450,6 +473,27 @@
     },
   };
 
+  /** Add an award people can earn by sending a link. The contract can't delete one, only switch it off. */
+  function newAward(t, max) {
+    const name = el('input', { id: 'new-name', maxLength: 40, placeholder: 'Write a review' });
+    const amount = el('input', { id: 'new-amount', inputMode: 'numeric', value: group(TASK / WEI) });
+    const limit = el('input', { id: 'new-limit', inputMode: 'numeric', value: '1' }); const cool = el('input', { id: 'new-hours', inputMode: 'decimal', value: '0' });
+    const add = button('Review and sign', (e) => run(e.target, async () => {
+      const n = name.value.trim().replace(/\s+/g, ' ');
+      if (!/^[\p{L}\p{N}][\p{L}\p{N} ._-]{1,39}$/u.test(n)) { name.focus(); throw new Error('Give the award a name of 2 to 40 letters, numbers or spaces.'); }
+      const taken = t.actions.map((a) => a.name).concat(Object.keys(NAMES), Object.values(NAMES)).some((x) => x.toLowerCase() === n.toLowerCase());
+      if (taken) { name.focus(); throw new Error('There is already an award with that name. Change it above.'); }
+      const reward = toWei(amount.value); if (reward === 0n) throw new Error('Enter an amount.');
+      const lim = toInt(limit.value, 1e6, 'the daily limit'); const secs = toSecs(cool.value);
+      await transact({ title: 'Add “' + n + '”', label: 'award ' + n + ' added at ' + luv(reward),
+        rows: [['Amount', luv(reward)], ['Daily limit', lim ? lim + ' a day' : 'no limit'], ['Wait between', hrs(secs) + ' h']],
+        warning: reward > max ? 'This is above the most one share can credit (' + luv(max) + '), so approvals will be refused until one of them changes.' : 'The name can’t be changed or deleted later. You can switch the award off.',
+        call: onDist('setAction'), args: [n, session.token, reward, lim, secs, false, true] });
+    }));
+    return [el('h2', {}, 'Add an award'), el('p', { class: 'ww-note' }, 'People see it in their wallet’s Share tab under this name, and send a link for you to review.'),
+      el('div', { class: 'award', id: 'newaward' }, el('label', {}, 'Name', name),
+        el('div', { class: 'fields' }, el('label', {}, 'Amount (LUV)', amount), el('label', {}, 'Times a day (0 = no limit)', limit), el('label', {}, 'Hours between', cool)), el('div', { class: 'checksrow' }, add))];
+  }
   async function applyTerms(t) {
     for (const [name, x] of Object.entries(TERMS)) {
       const a = t.actions.find((y) => y.name === name);

@@ -24,8 +24,8 @@ the server signs you out.
 
 ## Moving to a new distributor
 
-1. In **Contract**, follow the steps: deploy, cap one redeem at 1,000,000,000 LUV, cap one day at
-   10,000,000,000 LUV, set the awards to 1,000,000 LUV, switch the unused award off, exempt the
+1. In **Contract**, follow the steps: deploy, cap one redeem at 10 trillion LUV, cap one day at
+   100 trillion LUV, set the awards (100 billion LUV a task, 1,000,000 for a first sign-in), exempt the
    contract from the LUV trade fee and transfer limit. Funding stays locked until these are done.
 2. **Fund** it.
 3. Verify the source on Etherscan: solc 0.8.24, optimizer 200 runs, `via_ir` off, constructor
@@ -35,6 +35,18 @@ the server signs you out.
 5. Open **Overview**: every line should read Ready. Then redeem once each way, free and self-paid.
 
 The page remembers a new contract in the browser that deployed it until the server moves to it.
+
+## Adding an award
+
+In **Awards**, "Add an award" takes a name, an amount, a daily limit and a wait. People see it in
+their wallet's Share tab and send a link for review. The contract keeps the name for good: an award
+is retired by switching it off. Once-only awards aren't offered, because a share can't earn one.
+
+## Limits and the signing key
+
+In **Contract**, the most per redeem, the most per day and the signing key can be changed at any
+time. Zero is refused, because the contract reads it as "no limit". The signing key must be the one
+the server signs with, or nobody can redeem.
 
 ## Settings and their defaults
 
@@ -47,7 +59,8 @@ Saved in the `reward_settings` table. Until a value is saved, the server's envir
 | Pay redeem gas | on (`DRIP_SPONSOR`) |
 | Gas ceiling | 10 gwei (`SPONSOR_MAX_GWEI`) |
 | Automatic pass | off |
-| Most one share can credit | 1,000,000 LUV (`SHARE_MAX_REWARD_LUV`) |
+| Most one share can credit | 100,000,000,000 LUV (`SHARE_MAX_REWARD_LUV`) |
+| Shares a day per wallet, all awards together | 10 (`SHARE_DAILY_TOTAL`) |
 | Approve automatically | off (`ACTIONS_AUTO_APPROVE`) |
 
 The command-line tools `dripctl.js` and `review.js` still work and use the same rules.

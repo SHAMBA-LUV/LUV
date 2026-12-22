@@ -112,10 +112,11 @@ const settings = require('../settings');
 // Public: the action registry (on-chain when configured, seeded fallback otherwise).
 router.get('/actions', async (req, res) => {
   const { live, actions: list } = await actions.registry();
-  const max = settings.maxShareWei(await settings.load());
+  const set = await settings.load();
+  const max = settings.maxShareWei(set);
   // `held`: the registry amount is above what one share may credit, so shares wait for the
   // owner to set it. The page says so instead of advertising an amount that will not be paid.
-  res.json({ live, actions: list.map((a) => ({ ...a, held: BigInt(a.reward) > max })) });
+  res.json({ live, dailyTotal: set.share_daily_total, actions: list.map((a) => ({ ...a, held: BigInt(a.reward) > max })) });
 });
 
 // Signed in: my submissions + my per-action on-chain stats (daily counts, cooldown clock).

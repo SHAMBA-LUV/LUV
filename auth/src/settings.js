@@ -28,7 +28,8 @@ const SPEC = {
   sponsor_auto_minutes: int(() => Math.round(config.dripSponsorAutoIntervalMs / 60000), 0, 10080, 'Automatic sponsored pass every (minutes, 0 = off)'),
   share_auto_approve: bool(() => config.actionsAutoApprove, 'Approve shares automatically'),
   share_daily_login: bool(() => config.dailyLoginGate, 'Shares need a sign-in that day'),
-  share_max_reward_luv: int(() => config.shareMaxRewardLuv, 1, 1e9, 'Most LUV one share can credit'),
+  share_max_reward_luv: int(() => config.shareMaxRewardLuv, 1, 1e12, 'Most LUV one share can credit'),
+  share_daily_total: int(() => config.shareDailyTotal, 0, 1000, 'Shares per wallet per day, all awards together (0 = no limit)'),
 };
 
 /** Validate one value. Throws Error('invalid_setting') with .key when it does not fit. */

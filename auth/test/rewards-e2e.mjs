@@ -255,9 +255,29 @@ await db.query('UPDATE wallets SET address=$2 WHERE identity_key=$1', [dan.key, 
 const moved = await drip.sponsorOne(dan.key);
 ok(moved.ok && (await token.balanceOf(newAddr)) >= M, 'after binding their own wallet, a participant’s redeem lands there');
 
+// ten tasks at a tenth of a trillion make exactly one trillion, whatever the mix
+const TENTH = 10n ** 29n;
+for (const n of ['tweet', 'post']) await send(dist.setAction(n, TOKEN, TENTH, 10, 0, false, true));
+await actions.registry(true);
+const fay = await person('fay'); const fayBefore = BigInt((await drip.status(fay.key)).accrued); const ten = [];
+for (let i = 0; i < 10; i++) ten.push(await share(fay, i < 6 ? `https://x.com/fay/status/90${i}` : `https://blog.example.com/fay/${i}`, i < 6 ? 'tweet' : 'post'));
+ok(ten.every((x) => x.submission), 'ten shares in a day are accepted across two awards');
+ok((await share(fay, 'https://blog.example.com/fay/eleven', 'post')).error === 'daily_total', 'the eleventh is refused');
+for (const x of ten) await actions.approveSubmission(x.submission.id, 't');
+const fayGain = BigInt((await drip.status(fay.key)).accrued) - fayBefore;
+ok(fayGain >= 10n ** 30n && fayGain < 10n ** 30n + M, 'and the ten add up to one trillion LUV');
+const pair = ethers.Wallet.createRandom().address; const gus = await person('gus'); const gusMm = await person(pair.toLowerCase(), 'metamask');
+await db.query('UPDATE wallets SET address=$2 WHERE identity_key=$1', [gus.key, pair]);
+const both = [];
+for (let i = 0; i < 12; i++) both.push(share(i % 2 ? gus : gusMm, `https://blog.example.com/gus/${i}`, 'post'));
+const got = await Promise.all(both);
+ok(got.filter((x) => x.submission).length === 10 && got.filter((x) => x.error === 'daily_total').length === 2, 'two sign-ins on one wallet share one trillion a day, even at the same moment');
+await settings.save({ share_daily_total: 0 }, 't');
+ok((await share(fay, 'https://blog.example.com/fay/eleven', 'post')).submission, 'with no combined limit, only each award’s own limit applies');
+
 // ── 6. the rest of the surface ──────────────────────────────────────────────
 console.log('\n— surface');
-const tx = await send(dist.setMaxRewardPerTx(10n ** 27n));
+const tx = await send(dist.setMaxRewardPerTx(10n ** 31n));
 ok((await admin('POST', 'transactions', { hash: tx.hash, label: 'cap' })).body.ok, 'the owner’s contract transaction is recorded');
 ok((await admin('POST', 'transactions', { hash: '0x' + '1'.repeat(64), label: 'x' })).status === 404, 'an unknown transaction is not');
 let limited = 0; for (let i = 0; i < 30; i++) if ((await http('GET', '/auth/me', { cookie: ann.cookie })).status === 429) limited++;

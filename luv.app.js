@@ -308,6 +308,7 @@
     already_submitted: 'That post has already been sent. Each post counts once.',
     bad_proof_url: 'Paste the full https:// link to your post.',
     inactive_action: 'This reward is paused right now.',
+    daily_total: 'You’ve sent all of today’s shares. The count resets at 00:00 UTC.',
     daily_limit: 'You’ve reached today’s limit for this one. It resets at 00:00 UTC.',
   };
   const TASK = {
@@ -342,7 +343,14 @@
     }
     const subs = mine.submissions || [];
     renderSubs(subs);
+    const total = reg.dailyTotal || 0; const line = $('sharetotal');
+    const used = subs.filter((s) => s.status !== 'rejected' && !['welcome', 'return'].includes(s.action) && String(s.created_at).slice(0, 10) === today()).length;
+    if (line) { line.hidden = !total; line.textContent = used + ' of ' + total + ' shares sent today.'; }
     const tasks = (reg.actions || []).filter((a) => a.active && !a.oneTime && a.name !== 'return');
+    // the headline is the real figure: the day's shares at the best award that can be paid
+    const best = tasks.filter((a) => !a.held).reduce((m, a) => (big(a.reward) > m ? big(a.reward) : m), 0n);
+    const day = best * BigInt(total) / WEI;
+    if (day > 0n) text('sharehead', 'Earn ' + (day === 10n ** 12n ? '1 trillion' : day.toLocaleString('en-US')) + ' LUV a day');
     if (!tasks.length) { list.replaceChildren(make('p', 'taskmsg', 'No share rewards are open right now.')); return; }
     list.replaceChildren(...tasks.map((a) => {
       const [title, prompt] = TASK[a.name] || [a.name, 'Link to it'];

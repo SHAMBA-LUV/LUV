@@ -27,6 +27,7 @@
       el.textContent = fmtUsd(oneT);
       if (prevOneT !== null && oneT !== prevOneT) { el.classList.remove("tick-up", "tick-dn"); void el.offsetWidth; el.classList.add(oneT > prevOneT ? "tick-up" : "tick-dn"); }
     });
+    document.querySelectorAll("[data-luv-one]").forEach((el) => { if (m.priceUsd > 0) el.textContent = "$" + m.priceUsd.toFixed(Math.min(20, 2 - Math.floor(Math.log10(m.priceUsd)))); });
     document.querySelectorAll("[data-luv-tick]").forEach((el) => { if (prevOneT !== null && oneT !== prevOneT) { el.textContent = oneT > prevOneT ? "▲" : "▼"; el.className = "d " + (oneT > prevOneT ? "up" : "dn"); } });
     prevOneT = oneT;
     // the two factors: the pair's own price (moves only on a LUV trade) × ETH/USD (moves all the time)

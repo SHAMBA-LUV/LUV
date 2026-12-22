@@ -40,16 +40,12 @@ const SEED_ACTIONS = [
   // setAction("welcome", LUV, 1e24, 0, 0, true, true) + setAction("return", LUV, 1e24, 1, 86400, false, true).
   { name: 'welcome', reward: (10n ** 24n).toString(), dailyLimit: 0, cooldown: 0, oneTime: true, active: true, completions: 0 },
   { name: 'return', reward: (10n ** 24n).toString(), dailyLimit: 1, cooldown: 86400, oneTime: false, active: true, completions: 0 },
-  // THE MILLION, FOR A TWEET (operator, 2026-08-13 — supersedes the 3,333,333,333 sliding
-  // scale). A tweet pays 1,000,000 LUV, the same standard gesture the signup and the daily
-  // drip pay: one figure across the whole rail, and "thanks a million" means the same thing
-  // whichever way it is earned. 8h between tweets, so exactly three fit a day — 3,000,000
-  // from tweeting, on top of the day's 1,000,000 LUVdrip, for a 4,000,000 ceiling.
-  // Owner retunes the chain to agree:
-  // setAction("tweet", LUV, 1e24, 3, 28800, false, true).
-  { name: 'tweet', reward: (10n ** 24n).toString(), dailyLimit: 3, cooldown: 28800, oneTime: false, active: true, completions: 0 },
-  { name: 'post', reward: (5n * 10n ** 29n).toString(), dailyLimit: 10, cooldown: 300, oneTime: false, active: true, completions: 0 },
-  { name: 'interaction', reward: (5n * 10n ** 28n).toString(), dailyLimit: 20, cooldown: 60, oneTime: false, active: true, completions: 0 },
+  // A TENTH OF A TRILLION PER TASK (operator, 2026-12-22 — supersedes the million a tweet):
+  // 100,000,000,000 LUV each, and ten shares a day across all of them (share_daily_total), so a
+  // full day of ten earns exactly one trillion. The LUVdrip stays a million a day beside it.
+  { name: 'tweet', reward: (10n ** 29n).toString(), dailyLimit: 10, cooldown: 300, oneTime: false, active: true, completions: 0 },
+  { name: 'post', reward: (10n ** 29n).toString(), dailyLimit: 10, cooldown: 300, oneTime: false, active: true, completions: 0 },
+  { name: 'interaction', reward: (10n ** 29n).toString(), dailyLimit: 10, cooldown: 300, oneTime: false, active: true, completions: 0 },
 ];
 
 let _provider = null;
@@ -144,7 +140,30 @@ function proofKey(proofUrl) {
 }
 
 /** Has this identity reached the action's daily limit or cooldown? Returns the reason or null. */
-async function limitBlock(client, identityKey, a) {
+/**
+ * Every sign-in that resolves to this participant's wallet, their own first. The day's total is per
+ * wallet: signing in with MetaMask and with GitHub on one address is still one trillion a day.
+ */
+async function sameWallet(client, identityKey) {
+  const own = await client.query('SELECT lower(address) AS a, lower(smart_account) AS s FROM wallets WHERE identity_key = $1', [identityKey]);
+  const addrs = own.rows.flatMap((r) => [r.a, r.s]).filter(Boolean);
+  if (identityKey.startsWith('metamask:')) addrs.push(identityKey.slice(9).toLowerCase());
+  const r = await client.query(
+    `SELECT identity_key FROM wallets WHERE lower(address) = ANY($1) OR lower(smart_account) = ANY($1)
+      UNION SELECT identity_key FROM identities WHERE provider = 'metamask' AND lower(provider_user_id) = ANY($1)`, [addrs]);
+  return { keys: [...new Set([identityKey, ...r.rows.map((x) => x.identity_key)])], lock: addrs[0] || identityKey };
+}
+
+async function limitBlock(client, identityKey, a, dailyTotal) {
+  if (dailyTotal) {
+    const { keys, lock } = await sameWallet(client, identityKey);
+    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`wallet:${lock}`]);
+    const all = await client.query(
+      `SELECT COUNT(*)::int AS n FROM action_submissions
+        WHERE identity_key = ANY($1) AND status <> 'rejected' AND action NOT IN ('welcome', 'return')
+          AND (created_at AT TIME ZONE 'UTC')::date = (now() AT TIME ZONE 'UTC')::date`, [keys]);
+    if (all.rows[0].n >= dailyTotal) return { error: 'daily_total' };
+  }
   const r = await client.query(
     `SELECT COUNT(*) FILTER (WHERE (created_at AT TIME ZONE 'UTC')::date = (now() AT TIME ZONE 'UTC')::date)::int AS today,
             EXTRACT(EPOCH FROM now() - MAX(created_at))::float8 AS since
@@ -203,7 +222,7 @@ async function submitAction(identityKey, action, proofUrl) {
         "SELECT 1 FROM action_submissions WHERE action_id = $1 OR (identity_key = $2 AND proof_key = $3 AND status <> 'rejected')",
         [actionId, identityKey, key]);
       if (dup.rows[0]) return { error: 'already_submitted' };
-      const blocked = await limitBlock(client, identityKey, a);
+      const blocked = await limitBlock(client, identityKey, a, set.share_daily_total);
       if (blocked) return blocked;
       const r = await client.query(
         `INSERT INTO action_submissions (identity_key, action, action_id, proof_url, proof_key, platform, amount, status)

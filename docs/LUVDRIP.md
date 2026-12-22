@@ -93,7 +93,10 @@ If a last day is ever set:
 An approved share adds its award to `banked_wei`, so one REDEEM delivers the drip and the shares
 together. A share is credited once, a post is credited to one participant, and the daily limit and
 the wait between shares are enforced when it is sent. An award above the admin page's limit
-(1,000,000 LUV by default) cannot be approved, whatever the contract says.
+(100,000,000,000 LUV by default) cannot be approved, whatever the contract says.
+
+A task pays **100,000,000,000 LUV**, a tenth of a trillion. One wallet can send ten shares a day,
+all awards together, so a full day earns up to **one trillion LUV per wallet** beside the drip's million.
 
 A wallet sign-in earns no drip, but it can earn from shares and redeem them.
 
