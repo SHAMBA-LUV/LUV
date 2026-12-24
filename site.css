@@ -168,6 +168,12 @@ footer .wrap{display:grid;grid-template-columns:1fr 1fr 1fr;gap:20px}
 @media (max-width:760px){footer .wrap{grid-template-columns:1fr}}
 footer ul{list-style:none}
 footer li{margin:4px 0}
+footer .marks{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+.cpmark{display:inline-flex;align-items:center;gap:6px;color:var(--verified);text-decoration:none;font-weight:600}
+.cpmark:hover{color:#fff}
+.punk{font-family:var(--mono);font-size:.82rem;color:#33ff66;background:#000;border:1px dashed #33ff66;padding:1px 6px;text-decoration:none}
+.punk:hover{color:#000;background:#33ff66}
+.steps{margin:8px 0 0 1.2em;color:var(--ink-2)}.steps li{margin:6px 0}.steps b{color:var(--ink)}
 footer .mark{font-family:var(--serif);color:var(--ink-2);font-size:1.05rem;margin-bottom:6px}
 
 /* the address, in full, with a copy button */

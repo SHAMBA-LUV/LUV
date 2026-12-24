@@ -31,4 +31,5 @@
 ## Documents
 - https://github.com/SHAMBA-LUV — the organisation. LUV (platform), SHAMBALUV (canonical docs), liq-locker, luv-locker, vesting, luv-site-archive (the first site, mapped).
 - https://github.com/cypherpunk4096/standard — the standard LUV builds to.
+- https://cypherpunk.pythai.net/ — the quantum compliance report (cypherpunk2048 CP2048-QR and cypherpunk4096 commitment V). The LUVwallet signs with secp256k1 today: classical, with a replaceable signer on the smart account; no post-quantum signature is live. https://luv.pythai.net/faq.html#quantum
 - Pages: / (landing), /faq.html, /chart.html, /roadmap.html, /liqlock.html
