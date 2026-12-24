@@ -1,0 +1,105 @@
+{
+ "name": "Bitcoin Rainbow Chart (in-house log regression)",
+ "kind": "logfit",
+ "source": {
+  "url": "https://github.com/Professor-Codephreak/rainbow-chart",
+  "from": "src/rainbow.py: fit, band ladder, labels and palettes. Method of StephanAkkerman/bitcoin-rainbow-chart; colours from CoinGlass."
+ },
+ "formula": "edge e = exp(a * ln(b + x) + c + (bands - 1 - e - band_offset) * band_width), x = row index of the daily series (1 on first_priced_day)",
+ "epoch": "2012-01-01",
+ "first_priced_day": "2010-08-16",
+ "a": 5.0222935652,
+ "b": 383.8277947247,
+ "c": -32.2162634088,
+ "band_width": 0.3,
+ "band_offset": 1.5,
+ "r2": 0.961197,
+ "n": 5836,
+ "fitted_from": "2010-08-16",
+ "fitted_through": "2026-08-08",
+ "palette": "classic",
+ "palettes": {
+  "classic": [
+   "#c00200",
+   "#d64018",
+   "#ed7d31",
+   "#f6b45a",
+   "#feeb84",
+   "#b1d580",
+   "#63be7b",
+   "#54989f",
+   "#4472c4"
+  ],
+  "house": [
+   "#0ecb81",
+   "#8ec43a",
+   "#d3bd25",
+   "#e8a91e",
+   "#F7931A",
+   "#f47a1c",
+   "#ee5f22",
+   "#e5402c",
+   "#d81e3c"
+  ]
+ },
+ "bands": [
+  {
+   "label": "Maximum bubble territory",
+   "color": "#c00200"
+  },
+  {
+   "label": "Sell. Seriously, SELL!",
+   "color": "#d64018"
+  },
+  {
+   "label": "FOMO Intensifies",
+   "color": "#ed7d31"
+  },
+  {
+   "label": "Is this a bubble?",
+   "color": "#f6b45a"
+  },
+  {
+   "label": "HODL!",
+   "color": "#feeb84"
+  },
+  {
+   "label": "Still cheap",
+   "color": "#b1d580"
+  },
+  {
+   "label": "Accumulate",
+   "color": "#63be7b"
+  },
+  {
+   "label": "BUY!",
+   "color": "#54989f"
+  },
+  {
+   "label": "Fire sale!",
+   "color": "#4472c4"
+  }
+ ],
+ "halvings": [
+  {
+   "date": "2012-11-28",
+   "estimated": false
+  },
+  {
+   "date": "2016-07-09",
+   "estimated": false
+  },
+  {
+   "date": "2020-05-11",
+   "estimated": false
+  },
+  {
+   "date": "2024-04-20",
+   "estimated": false
+  },
+  {
+   "date": "2028-04-17",
+   "estimated": true
+  }
+ ]
+}

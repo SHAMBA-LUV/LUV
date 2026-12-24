@@ -1,0 +1,36 @@
+{
+  "name": "Bitcoin Rainbow Chart (Original, 2014 curve)",
+  "source": {
+    "url": "https://www.blockchaincenter.net/en/bitcoin-rainbow-chart/",
+    "retrieved": "2026-12-24",
+    "from": "The page's 'Original Chart' script (Next.js chunk 288w_w27k82kn.js). Constants, labels and colours are copied from it unchanged.",
+    "notes": [
+      "The site draws each band as a thick line along its curve and classifies price by the geometric mean of adjacent curves; this file follows that, so 'slope' and 'offset' describe the centre of each band.",
+      "The site uses slope 2.845 for the HODL! curve over price history and 2.8445 for future dates. 2.845 is used here throughout (difference about 1% in price).",
+      "The tenth band, 'Bitcoin is dead' (indigo), was added by the site around 2022 below the original nine and is marked \"original\": false. It is drawn and used to measure cycle lows; the original nine are still scored on their own.",
+      "The site's page history quotes trolololo's 2014 regression as y=2.9065ln(x)-19.493; the nine curves below are the site owner's tuned bands around it."
+    ]
+  },
+  "formula": "price = 10 ^ (slope * ln(days + offset) + intercept), days = whole days since epoch",
+  "epoch": "2012-01-01",
+  "intercept": -19.463,
+  "bands": [
+    {"label": "Maximum Bubble Territory", "color": "#c00000", "slope": 2.9,    "offset": 1400},
+    {"label": "Sell. Seriously, SELL!",   "color": "#d64018", "slope": 2.886,  "offset": 1375},
+    {"label": "FOMO intensifies",         "color": "#ed7d31", "slope": 2.872,  "offset": 1350},
+    {"label": "Is this a bubble?",        "color": "#f6b45a", "slope": 2.859,  "offset": 1320},
+    {"label": "HODL!",                    "color": "#ffeb84", "slope": 2.845,  "offset": 1293},
+    {"label": "Still cheap",              "color": "#b1d580", "slope": 2.8295, "offset": 1275},
+    {"label": "Accumulate",               "color": "#63be7b", "slope": 2.815,  "offset": 1250},
+    {"label": "BUY!",                     "color": "#54989f", "slope": 2.801,  "offset": 1225},
+    {"label": "Basically a Fire Sale",    "color": "#4472c4", "slope": 2.788,  "offset": 1200},
+    {"label": "Bitcoin is dead",          "color": "#9568db", "slope": 2.775,  "offset": 1175, "original": false}
+  ],
+  "halvings": [
+    {"date": "2012-11-28", "estimated": false},
+    {"date": "2016-07-09", "estimated": false},
+    {"date": "2020-05-11", "estimated": false},
+    {"date": "2024-04-20", "estimated": false},
+    {"date": "2028-04-17", "estimated": true}
+  ]
+}
