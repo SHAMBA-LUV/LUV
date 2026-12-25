@@ -12,8 +12,8 @@
 <meta property="og:description" content="A sovereign wallet created for you, the key handed to you. Hold LUV, earn LUV.">
 <meta property="og:image" content="https://luv.pythai.net/gfx/og-card.png?v=2">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="site.css?v=13">
-<link rel="stylesheet" href="app.css?v=6">
+<link rel="stylesheet" href="site.css?v=14">
+<link rel="stylesheet" href="app.css?v=8">
 </head>
 <body class="opening">
 <nav class="nav"><div class="wrap">
@@ -45,11 +45,12 @@
   <!-- signed out -->
   <div class="ww-pane when-out" id="signin">
     <p class="ww-note warn" id="signinmsg" hidden></p>
+    <p class="ww-note invited" id="invitebanner" hidden>You were invited. Sign in below, with Google, GitHub or just your wallet, and 50,000,000,000 LUV joins your balance and the balance of the one who invited you.</p>
     <h2>Sign in to start today’s million</h2>
     <p class="ww-lead">Signing in starts 1,000,000 LUV dripping to you over the next 24 hours. The first time, it also creates your wallet on Ethereum.</p>
     <div class="providers" id="providers"><span class="muted">Loading sign-in options…</span></div>
     <p class="taskmsg" id="mmmsg" role="status"></p>
-    <p class="small">You can take the wallet’s key and have our copy destroyed at any time. The daily drip needs a Google or GitHub sign-in; MetaMask opens the wallet and the share rewards.</p>
+    <p class="small">You can take the wallet’s key and have our copy destroyed at any time. The daily drip needs a Google or GitHub sign-in; MetaMask or any Ethereum wallet opens the wallet, the share rewards and an invite bonus.</p>
   </div>
 
   <!-- signed in -->
@@ -62,6 +63,12 @@
       <button class="ww-second" id="dripsecond" type="button" hidden></button>
       <p class="taskmsg" id="redeemmsg" role="status"></p>
       <p class="ww-note" id="accheld" hidden></p>
+      <details class="collectto">
+        <summary>Send it to a different wallet</summary>
+        <p class="small">Leave this empty and your LUV goes to your LUVwallet. Or paste any Ethereum address: a hardware wallet, MetaMask, an exchange deposit address. Check it twice: a transfer on Ethereum cannot be undone.</p>
+        <div class="row"><input id="collectto" placeholder="0x… (empty = my LUVwallet)" maxlength="42" autocomplete="off" spellcheck="false" inputmode="text" aria-label="Address to receive your LUV"><button class="btn" id="collectmm" type="button">use my connected wallet</button></div>
+        <p class="taskmsg" id="collecttomsg" role="status"></p>
+      </details>
     </section>
 
     <dl class="ww-bal">
@@ -99,6 +106,20 @@
     </div>
 
     <div class="ww-pane" role="tabpanel" id="pane-share" aria-labelledby="tab-share" tabindex="0" hidden>
+      <section class="invites" id="invites" hidden>
+        <h2>Invite 3 a day, 50 billion LUV each</h2>
+        <p>Make an invite link and send it to someone. When they sign in for the first time, with Google, GitHub or only a wallet, 50,000,000,000 LUV joins your balance and theirs. That is the 5% market fee on a trillion LUV, paid back to both of you.</p>
+        <div class="row"><button class="btn" id="inv-make" type="button">Make an invite link</button><span class="taskmsg" id="inv-left"></span></div>
+        <p class="small"><b>While supplies last.</b> <span id="inv-supply">Reading the LUV left in the contract…</span></p>
+        <p class="taskmsg" id="inv-msg" role="status"></p>
+        <ul class="invlist" id="inv-list"></ul>
+        <p class="small" id="inv-earned"></p>
+        <p class="small">A trillion LUV for USDC on Uniswap, amount already filled in: <a class="btn" href="https://app.uniswap.org/swap?chain=mainnet&amp;inputCurrency=0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48&amp;outputCurrency=0x2711111111683B8708cb9a48cBf36a51315F8254&amp;exactAmount=1000000000000&amp;exactField=output" target="_blank" rel="noopener">Buy 1,000,000,000,000 LUV</a> Set slippage to about 10%.</p>
+        <h3>Buy LUV on Uniswap, pair by pair</h3>
+        <div class="row pairs" id="pairs"><a class="buy pair" href="https://app.uniswap.org/swap?chain=mainnet&amp;inputCurrency=0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48&amp;outputCurrency=0x2711111111683B8708cb9a48cBf36a51315F8254" target="_blank" rel="noopener" title="Uniswap, preset USDC to LUV. Set slippage to about 10%."><img src="gfx/brand/uniswap_icon_white.svg" alt="Uniswap"><span>LUV / USDC</span></a><a class="buy pair" href="https://app.uniswap.org/swap?chain=mainnet&amp;inputCurrency=ETH&amp;outputCurrency=0x2711111111683B8708cb9a48cBf36a51315F8254&amp;exactAmount=0.01&amp;exactField=input" target="_blank" rel="noopener" title="Uniswap, preset 0.01 ETH to LUV. Set slippage to about 10%."><img src="gfx/brand/uniswap_icon_white.svg" alt="Uniswap"><span>LUV / ETH · 0.01</span></a><a class="buy pair" href="https://app.uniswap.org/swap?chain=mainnet&amp;inputCurrency=0x2260FAC5E5542a773Aa44fBCfeDf7C193bc2C599&amp;outputCurrency=0x2711111111683B8708cb9a48cBf36a51315F8254&amp;exactAmount=0.0001&amp;exactField=input" target="_blank" rel="noopener" title="Uniswap, preset 0.0001 WBTC to LUV. Set slippage to about 10%."><img src="gfx/brand/uniswap_icon_white.svg" alt="Uniswap"><span>LUV / BTC · 0.0001</span></a><a class="buy pair" href="https://app.uniswap.org/swap?chain=mainnet&amp;inputCurrency=0xD31a59c85aE9D8edEFeC411D448f90841571b89c&amp;outputCurrency=0x2711111111683B8708cb9a48cBf36a51315F8254&amp;exactAmount=0.1&amp;exactField=input" target="_blank" rel="noopener" title="Uniswap, preset 0.1 wrapped SOL to LUV. Set slippage to about 10%."><img src="gfx/brand/uniswap_icon_white.svg" alt="Uniswap"><span>LUV / SOL · 0.1</span></a></div>
+        <p class="small">Each button opens Uniswap on Ethereum with the pair and amount filled in. BTC is wrapped BTC (WBTC) and SOL is wrapped SOL on Ethereum, so you need those tokens in an Ethereum wallet; Uniswap routes them through ETH to the LUV pair. No affiliation with Uniswap is implied.</p>
+        <p class="small"><a class="btn" id="forsale" href="https://app.uniswap.org/swap?chain=mainnet&amp;inputCurrency=0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48&amp;outputCurrency=0x2711111111683B8708cb9a48cBf36a51315F8254&amp;exactAmount=100000000000000&amp;exactField=output" target="_blank" rel="noopener">LUV for $ale · 100 trillion</a> A buy this size moves the price by itself: set slippage to about 15%.</p>
+      </section>
       <h2 id="sharehead">Share LUV, earn LUV</h2>
       <p>Post about LUV and paste the link here. Once approved, the reward joins the same balance as your LUVdrip. Each post counts once. You’re rewarded for these posts, so say so where your platform asks for it.</p>
       <dl class="luvval"><div><dt>1 trillion LUV on Uniswap now</dt><dd data-luv-1t>…</dd></div><div><dt>Price of 1 LUV</dt><dd data-luv-one>…</dd></div></dl>
@@ -130,6 +151,9 @@
       <div class="pkwarn"><b>Never share this.</b> Anyone with your private key controls your wallet and your LUV. Save it in a password manager or a hardware wallet, or import it into MetaMask. <a href="https://github.com/SHAMBA-LUV/SHAMBALUV/blob/main/docs/firstLUV.md" class="pklink" target="_blank" rel="noopener">firstLUV: what to do with this key</a></div>
       <div class="custody" id="relinquishbox">
         <p class="small"><b style="color:var(--ink)">Then finish the handoff.</b> Once you have saved the key, tell the platform to shred its copy: the encrypted key is overwritten with random bytes seven times, blanked, the table is rewritten and a checkpoint is forced so no earlier version survives; this page shreds its own cache of the key the same way. After that the platform can deliver LUV to your address but can never sign for it. It cannot be undone. Type the last six characters of your address to confirm.</p>
+        <div class="row"><button class="btn" id="qk-take" type="button">1 · download my key</button><button class="btn" id="qk-prove" type="button" disabled>2 · sign with it and take custody</button></div>
+        <p class="taskmsg" id="qk-msg" role="status">Two presses, nothing to type. Step 2 signs a message with your key, here in this browser, to prove the key works in your hands. Only then is our copy shredded.</p>
+        <p class="small">Or confirm by typing instead:</p>
         <div class="row"><input id="relinquishconfirm" placeholder="last 6" maxlength="6" autocomplete="off" spellcheck="false"><button class="btn" id="relinquish" type="button">shred the platform's copy · 7 passes</button><span class="taskmsg" id="relinquishmsg"></span></div>
       </div>
     </div>
@@ -195,7 +219,8 @@
 <script src="substrate/ethers.umd.min.js?v=6.13.4"></script>
 <script src="luvwallet.js?v=1"></script>
 <script src="substrate/luv-drip.js?v=4"></script>
-<script src="luv.app.js?v=53"></script>
+<script src="luv.app.js?v=54"></script>
+<script src="luvflow.js?v=2"></script>
 <script src="app.js?v=5"></script>
 <script src="site.js?v=15"></script>
 </body>

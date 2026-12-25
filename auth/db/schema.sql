@@ -212,3 +212,18 @@ ALTER TABLE drip_state ADD COLUMN IF NOT EXISTS share_only BOOLEAN NOT NULL DEFA
 -- From then on its LUV may only return to the tally after the deadline, never before: releasing
 -- it early would let the same tally be redeemed twice.
 ALTER TABLE drip_redemptions ADD COLUMN IF NOT EXISTS shared BOOLEAN NOT NULL DEFAULT false;
+
+-- ── Invites ────────────────────────────────────────────────────────────────────────────────────
+-- A signed-in participant makes a few invite links a day. Each link is honoured ONCE, for the
+-- first NEW participant who signs in through it; both tallies are then credited `bonus_wei`
+-- (the 5% market fee on a trillion LUV, paid back to each side). A participant can be invited
+-- only once (UNIQUE used_by), and never by themselves.
+CREATE TABLE IF NOT EXISTS invite_links (
+    code        TEXT PRIMARY KEY,
+    inviter_key TEXT NOT NULL REFERENCES identities (identity_key) ON DELETE CASCADE,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    used_by     TEXT UNIQUE REFERENCES identities (identity_key) ON DELETE SET NULL,
+    used_at     TIMESTAMPTZ,
+    bonus_wei   NUMERIC(78, 0)
+);
+CREATE INDEX IF NOT EXISTS invite_links_inviter_idx ON invite_links (inviter_key, created_at);

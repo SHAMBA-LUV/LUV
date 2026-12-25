@@ -558,6 +558,33 @@ async function walletFor(identityKey, client) {
   return null;
 }
 
+/**
+ * WHERE THE LUV LANDS. By default a redemption pays the participant's own LUV wallet. The
+ * participant may instead name any Ethereum address at collect time (a hardware wallet, MetaMask,
+ * an exchange deposit address). The address is theirs to choose; what is refused is only what
+ * would destroy the LUV or feed it back into the machinery: the zero and dead addresses, the
+ * token itself, the distributor, and the liquidity pair (LUV sent to the pair is a donation, not
+ * a sale). Pure, so it is pinned by the self-test. Returns { address } or { error }.
+ */
+const DEAD_ADDRESSES = ['0x0000000000000000000000000000000000000000', '0x000000000000000000000000000000000000dead'];
+function chooseRecipient(requested, ownWallet, refused) {
+  if (requested === undefined || requested === null || requested === '') {
+    return ownWallet ? { address: ownWallet } : { error: 'no_wallet' };
+  }
+  if (typeof requested !== 'string' || !/^0x[0-9a-fA-F]{40}$/.test(requested.trim())) return { error: 'bad_recipient' };
+  let address;
+  // a mixed-case address must carry a correct checksum: a typo is caught here, not on chain
+  try { address = ethers.getAddress(requested.trim()); } catch (e) { return { error: 'bad_recipient' }; }
+  const low = address.toLowerCase();
+  const blocked = DEAD_ADDRESSES.concat((refused || []).filter(Boolean).map((a) => String(a).toLowerCase()));
+  if (blocked.includes(low)) return { error: 'recipient_refused' };
+  return { address };
+}
+/** The addresses a redemption must never pay: the token, the distributor, the pair. */
+function refusedRecipients() {
+  return [config.luvTokenAddress, config.incentiveDistributorAddress, config.luvPairAddress];
+}
+
 /** A still-valid, unsent voucher for this identity (so a retry re-offers the same one). */
 async function liveVoucher(identityKey) {
   const now = Math.floor(Date.now() / 1000);
@@ -599,8 +626,9 @@ function encodeRedeem(v, signature) {
  * ETH; hand it to the relayer and the project sponsors it.
  *
  * @param {string} identityKey
- * @param {{ payer?: 'self'|'sponsor', room?: {balance: bigint, budget: bigint} }} opts  `room` is what
- *        is left of the pool while a batch is being gathered
+ * @param {{ payer?: 'self'|'sponsor', room?: {balance: bigint, budget: bigint}, recipient?: string }} opts
+ *        `room` is what is left of the pool while a batch is being gathered; `recipient` is an
+ *        address the participant chose to receive this redemption instead of their LUV wallet
  */
 async function issueVoucher(identityKey, options) {
   const opts = options || {};
@@ -620,6 +648,15 @@ async function issueVoucher(identityKey, options) {
   // Re-offer a live voucher rather than stranding its LUV in a second one.
   const existing = await liveVoucher(identityKey);
   if (existing) {
+    // A live voucher already names where its LUV goes, and a signed voucher cannot be re-aimed.
+    // Asking for a different address while it lives is answered plainly, never silently ignored.
+    if (opts.recipient) {
+      const want = chooseRecipient(opts.recipient, null, refusedRecipients());
+      if (want.error) return { error: want.error };
+      if (want.address.toLowerCase() !== String(existing.recipient).toLowerCase()) {
+        return { error: 'voucher_live', recipient: existing.recipient, deadline: existing.deadline };
+      }
+    }
     let signature;
     try { signature = await signVoucher(existing); }
     catch (e) {
@@ -632,13 +669,14 @@ async function issueVoucher(identityKey, options) {
       ok: true, reoffered: true, payer: existing.payer,
       to: config.incentiveDistributorAddress, data: encodeRedeem(existing, signature), chainId: config.chainId,
       voucher: { ...existing, signature },
-      amount: existing.amount,
+      amount: existing.amount, recipient: existing.recipient,
     };
   }
 
   const nowMs = Date.now();
-  const wallet = await walletFor(identityKey);
-  if (!wallet) return { error: 'no_wallet' };
+  const chosen = chooseRecipient(opts.recipient, await walletFor(identityKey), refusedRecipients());
+  if (chosen.error) return { error: chosen.error };
+  const wallet = chosen.address;
 
   // The per-transaction ceiling the contract itself enforces; anything above stays banked
   // and rides the next redemption.
@@ -698,7 +736,7 @@ async function issueVoucher(identityKey, options) {
     data: encodeRedeem(voucher, signature),
     chainId: config.chainId,
     voucher: { ...voucher, signature },
-    amount: voucher.amount,
+    amount: voucher.amount, recipient: wallet,
   };
 }
 
@@ -891,7 +929,7 @@ async function sponsorOne(identityKey, opts) {
   const block = await sponsorBlock(o.force ? { sponsor_enabled: true, sponsor_max_gwei: Infinity } : set, relayer);
   if (block) return block;
 
-  const v = await issueVoucher(identityKey, { payer: 'sponsor' });
+  const v = await issueVoucher(identityKey, { payer: 'sponsor', recipient: o.recipient });
   if (!v.ok) return v;
   const d = distributor(relayer);
   const args = [v.voucher.recipient, v.voucher.token, BigInt(v.voucher.amount), v.voucher.redemptionId,
@@ -911,7 +949,7 @@ async function sponsorOne(identityKey, opts) {
     const rc = await tx.wait();
     const hash = rc.hash || tx.hash;
     await markPaid(v.voucher.redemptionId, hash);
-    return { ok: true, txHash: hash, redeemed: v.voucher.amount, payer: 'sponsor' };
+    return { ok: true, txHash: hash, redeemed: v.voucher.amount, payer: 'sponsor', recipient: v.voucher.recipient };
   } catch (err) {
     // Sent but unconfirmed: it may still land, so the LUV stays held until the chain decides.
     // eslint-disable-next-line no-console
@@ -977,6 +1015,6 @@ module.exports = {
   armOnLogin, status, collect, issueVoucher, liveVoucher, seasonEnd, seasonOver, bindWallet,
   markPaid, markShared, releaseExpired, releaseUnshared, reconcile,
   sponsorCandidates, sponsorRedeem, sponsorOne, sponsorBlock, sponsorTick,
-  creditIn, isSocial, payState, redeemStateOf, distributor, provider,
+  creditIn, isSocial, chooseRecipient, payState, redeemStateOf, distributor, provider,
   startReconciler, stopReconciler, startSponsorPass, stopSponsorPass,
 };

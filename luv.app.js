@@ -25,6 +25,8 @@
     if (!r.ok) throw Object.assign(new Error(body.error || 'http_' + r.status), { status: r.status, error: body.error, body });
     return body;
   };
+  /** Where this collect should land: an address the participant typed, or nothing (their LUVwallet). */
+  const collectTo = () => { const el = $('collectto'); const v = el ? el.value.trim() : ''; return v ? { to: v } : {}; };
   const post = (url, body) => j(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
 
   // Ensure the injected wallet is on the launch chain (Ethereum mainnet) before any write — a
@@ -141,6 +143,9 @@
     redeem_pending: 'Sent, and waiting for Ethereum to confirm. This page updates when it does.',
     wallet_shared: 'This wallet already belongs to another sign-in’s drip.',
     no_wallet: 'Your wallet isn’t ready yet. Reload in a minute.',
+    bad_recipient: 'That isn’t a valid Ethereum address. Check it and try again. Your balance is saved.',
+    recipient_refused: 'LUV can’t be collected to that address: it would be lost there. Choose a wallet you control.',
+    voucher_live: 'A collect to another address is still open. It expires within the hour; then you can choose a new address.',
   };
   const why = (e) => ACTION_ERR[e && e.error] || (e && e.status === 429 ? 'Too many tries. Wait a few minutes.' : 'That didn’t go through. Your balance is saved; try again.');
 
@@ -244,17 +249,17 @@
   }
   function redeemFree() {
     return act('Sending your LUV. This can take a minute…', async () => {
-      const r = await post('/airdrop/redeem');
+      const r = await post('/airdrop/redeem', collectTo());
       if (r.error) { say(why(r)); return; } // sent, not confirmed yet
-      sayTx(luv(r.redeemed) + ' LUV is in your wallet.', r.txHash);
+      sayTx(luv(r.redeemed) + ' LUV sent to ' + (r.recipient || 'your wallet') + '.', r.txHash);
     });
   }
   function redeemSelf() {
     return act('Open your Ethereum wallet to confirm…', async () => {
       const [from] = await window.ethereum.request({ method: 'eth_requestAccounts' });
       if (!(await ensureChain())) { say('Switch your wallet to Ethereum mainnet, then try again.'); return; }
-      const v = await post('/airdrop/drip/voucher');
-      say('Confirm in your wallet. You pay the gas in ETH; the LUV goes to your LUVwallet.');
+      const v = await post('/airdrop/drip/voucher', collectTo());
+      say('Confirm in your wallet. You pay the gas in ETH; the LUV goes to ' + (v.recipient || 'your LUVwallet') + '.');
       const hash = await window.ethereum.request({ method: 'eth_sendTransaction', params: [{ from, to: v.to, data: v.data }] });
       sayTx(luv(v.amount) + ' LUV is on its way to your wallet.', hash);
     });

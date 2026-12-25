@@ -243,3 +243,5 @@ h1 [data-luv-tick].up{color:var(--verified)} h1 [data-luv-tick].dn{color:#ff7b9c
 .luvval{display:flex;flex-wrap:wrap;gap:12px 40px;margin:16px 0 10px}
 .luvval dt{color:var(--muted);font-size:.9rem} .luvval dd{font-size:1.35rem;font-weight:600;color:var(--gold-2);overflow-wrap:anywhere}
 @media (max-width:640px){.nav .brand{font-size:0;gap:0}}
+.pairs{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0}
+.invited{color:var(--verified)}

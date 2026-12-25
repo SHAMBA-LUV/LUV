@@ -135,3 +135,15 @@ input:focus-visible,select:focus-visible,[role=tab]:focus-visible,a.btn:focus-vi
 /* on a phone the Trade tab is the way to buy; the nav keeps to one line */
 @media (max-width:640px){.nav .buy{display:none}.nav .brand{font-size:0;gap:0}}
 #sharetotal{margin-top:18px;font-weight:600}
+
+/* collect-to, invites, two-press handoff (luvflow.js) */
+.collectto{margin-top:14px;border-top:1px solid var(--seam);padding-top:12px}
+.collectto summary{cursor:pointer;color:var(--ink-2);font-size:.95rem}
+.collectto input,.invlist input{flex:1 1 240px;min-width:0;min-height:42px;padding:8px 10px;border-radius:8px;border:1px solid var(--seam);background:var(--ground,#0b0712);color:var(--ink);font:16px ui-monospace,monospace}
+.ww-note.invited{color:var(--verified,#3ff0b0);margin-bottom:14px}
+.invites{margin-bottom:26px;padding-bottom:20px;border-bottom:1px solid var(--seam)}
+.invlist{list-style:none;padding:0;margin:12px 0 0}
+.invlist li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+.invlist .used{color:var(--verified,#3ff0b0);font-size:.9rem}
+.pairs .buy.pair{font-size:.92rem;padding:10px 16px}
+.pairs .buy.pair img{width:18px;height:18px}

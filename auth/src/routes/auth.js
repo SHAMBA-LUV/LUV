@@ -35,6 +35,8 @@ const ENABLED = enabledProviders();
  */
 const STATE_COOKIE = 'shambaluv_oauth_state';
 const PENDING_COOKIE = 'shambaluv_oauth_pending';
+// Set by the page (not HttpOnly) when a visitor arrives on an invite link; read once at first entry.
+const INVITE_COOKIE = 'luv_invite';
 const OAUTH_TTL_S = 300;
 
 function setShortCookie(res, name, value) {
@@ -156,7 +158,7 @@ router.post('/enter', async (req, res) => {
   dropShortCookie(res, PENDING_COOKIE);
   if (!pending) return res.status(401).json({ error: 'no_pending_entry' });
   try {
-    const { identityKey, provider } = await upsertIdentity({
+    const { identityKey, provider, isNew } = await upsertIdentity({
       provider: pending.provider,
       providerUserId: pending.providerUserId,
       email: pending.email || null,
@@ -164,6 +166,20 @@ router.post('/enter', async (req, res) => {
 
     // First-login (idempotent) provisioning + airdrop — consent-gated.
     await ensureProvisionedAndAirdropped(identityKey);
+
+    // AN INVITE, HONOURED ONCE. A participant who arrives for the FIRST time through an invite
+    // link earns the bonus for themselves and for the one who invited them. Never throws: a
+    // sign-in must not fail because the invite ledger did.
+    const inviteCode = req.cookies && req.cookies[INVITE_COOKIE];
+    if (inviteCode) {
+      res.clearCookie(INVITE_COOKIE, { path: '/' });
+      if (isNew) {
+        await require('../actions/invite').claim(String(inviteCode), identityKey).catch((err) => {
+          // eslint-disable-next-line no-console
+          console.error('[auth] invite claim error (non-fatal):', err.message);
+        });
+      }
+    }
 
     // The LUVdrip needs no claim here: upsertIdentity above already armed this login's
     // million (actions/drip.js), and it drips for the whole 24 hours on its own.
@@ -224,6 +240,29 @@ router.post('/wallet/challenge', (req, res) => {
   res.json({ message, challengeToken });
 });
 
+/** The message a wallet challenge asks the holder to sign. One text, used by every proof. */
+function challengeMessage(address, nonce) {
+  return `SHAMBA LUV ❤ sign-in\n\nwallet: ${address}\nnonce: ${nonce}\n\nSigning proves you control this wallet. This request costs nothing.`;
+}
+
+/**
+ * Did the holder of `address` sign this challenge? Pure but for the JWT secret.
+ * Returns { ok: true } or { error, status }.
+ */
+function walletProof(address, signature, challengeToken) {
+  let claim;
+  try { claim = jwt.verify(challengeToken, config.jwtSecret, { issuer: 'shambaluv-auth' }); }
+  catch (e) { return { error: 'challenge_expired', status: 400 }; }
+  let checksummed;
+  try { checksummed = ethers.getAddress(address); } catch (e) { return { error: 'bad_address', status: 400 }; }
+  if (claim.sub !== 'wallet-challenge' || claim.address !== checksummed) return { error: 'challenge_mismatch', status: 400 };
+  let recovered;
+  try { recovered = ethers.verifyMessage(challengeMessage(claim.address, claim.nonce), signature); }
+  catch (e) { return { error: 'bad_signature', status: 400 }; }
+  if (recovered.toLowerCase() !== checksummed.toLowerCase()) return { error: 'signature_mismatch', status: 401 };
+  return { ok: true };
+}
+
 router.post('/wallet/verify', async (req, res) => {
   const { address, signature, challengeToken } = req.body || {};
   if (typeof address !== 'string' || !ADDR_RE.test(address)
@@ -258,10 +297,21 @@ router.post('/wallet/verify', async (req, res) => {
   // SOCIAL SIGN-IN ONLY (the Sybil gate): a wallet is free to mint in unlimited numbers, so it
   // can't be the "one person, one gesture" unit. MetaMask signs in for the dashboard + earning
   // actions, but does not board the airdrop bus.
-  const { identityKey } = await upsertIdentity({
+  const { identityKey, isNew } = await upsertIdentity({
     provider: 'metamask',
     providerUserId: checksummed.toLowerCase(),
   });
+  // A wallet that arrives for the first time on an invite link is honoured like any newcomer.
+  const inviteCode = req.cookies && req.cookies[INVITE_COOKIE];
+  if (inviteCode) {
+    res.clearCookie(INVITE_COOKIE, { path: '/' });
+    if (isNew) {
+      await require('../actions/invite').claim(String(inviteCode), identityKey).catch((err) => {
+        // eslint-disable-next-line no-console
+        console.error('[auth] invite claim error (non-fatal):', err.message);
+      });
+    }
+  }
   const token = issueToken({ identityKey, provider: 'metamask' });
   setSessionCookie(res, token);
   res.json({ ok: true, walletAddress: checksummed });
@@ -336,7 +386,18 @@ router.post('/wallet/relinquish', requireAuth, async (req, res) => {
   if (r.rowCount === 0) return res.status(404).json({ error: 'no_wallet' });
   const address = r.rows[0].address;
   if (r.rows[0].custody === 'participant') return res.json({ ok: true, custody: 'participant', address });
-  if (confirm !== address.slice(-6).toLowerCase()) return res.status(400).json({ error: 'confirm_mismatch' });
+  // PROOF OF BEING INSIDE THE WALLET. The stronger confirmation: the participant signs the wallet
+  // challenge WITH THE KEY THEY WERE JUST HANDED, in their own browser. A valid signature from the
+  // wallet's own address proves the key arrived intact and works in their hands, which typing six
+  // characters never did. Only then is our copy destroyed. The typed confirmation remains for
+  // older pages; a request carrying a signature is judged by the signature alone.
+  const { signature, challengeToken } = req.body || {};
+  if (typeof signature === 'string' && typeof challengeToken === 'string') {
+    const proof = walletProof(address, signature, challengeToken);
+    if (proof.error) return res.status(proof.status).json({ error: proof.error });
+  } else if (confirm !== address.slice(-6).toLowerCase()) {
+    return res.status(400).json({ error: 'confirm_mismatch' });
+  }
   // SHRED, not delete: the three key columns are overwritten with fresh random bytes PASSES times (the shred(1)
   // discipline, default 7), then blanked, then the table is rewritten with VACUUM FULL so no earlier row version
   // survives in the heap. Honest note on Postgres: each overwrite is a new row version, not an in-place write —

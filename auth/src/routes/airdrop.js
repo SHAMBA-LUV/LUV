@@ -210,6 +210,31 @@ router.post('/drip/collect', writeLimiter, requireAuth, async (req, res) => {
   }
 });
 
+// Signed in: INVITES — a few links a day; a new participant who signs in through one earns the
+// bonus for both sides (actions/invite.js).
+router.get('/invites', requireAuth, async (req, res) => {
+  try {
+    const result = await require('../actions/invite').list(req.identity.identityKey);
+    if (result.error) return res.status(403).json(result);
+    res.json(result);
+  } catch (err) {
+    // eslint-disable-next-line no-console
+    console.error('[airdrop] invites error:', err.message);
+    res.status(500).json({ error: 'invites_failed' });
+  }
+});
+router.post('/invites', writeLimiter, requireAuth, async (req, res) => {
+  try {
+    const result = await require('../actions/invite').create(req.identity.identityKey);
+    if (result.error) return res.status(result.error === 'social_only' ? 403 : result.error === 'supplies_ended' ? 410 : 429).json(result);
+    res.json(result);
+  } catch (err) {
+    // eslint-disable-next-line no-console
+    console.error('[airdrop] invite create error:', err.message);
+    res.status(500).json({ error: 'invite_failed' });
+  }
+});
+
 // Signed in: SELF-PAID REDEEM — get the signed transaction and send it YOURSELF.
 // Returns { to, data, chainId, voucher }: the participant's own wallet submits
 // IncentiveDistributor.redeemWithSignature() and spends their own ETH on the gas (their
@@ -217,9 +242,10 @@ router.post('/drip/collect', writeLimiter, requireAuth, async (req, res) => {
 // returns to it untouched if the voucher expires unsent — nothing is ever lost by waiting.
 router.post('/drip/voucher', writeLimiter, requireAuth, async (req, res) => {
   try {
-    const result = await drip.issueVoucher(req.identity.identityKey, { payer: 'self' });
+    const result = await drip.issueVoucher(req.identity.identityKey, { payer: 'self', recipient: req.body && req.body.to });
     if (result.error) {
-      const code = ['redeem_not_open', 'unfunded', 'budget_spent'].includes(result.error) ? 503 : 400;
+      const code = ['redeem_not_open', 'unfunded', 'budget_spent'].includes(result.error) ? 503
+        : result.error === 'voucher_live' ? 409 : 400;
       return res.status(code).json(result);
     }
     res.json(result);
@@ -235,10 +261,11 @@ router.post('/drip/voucher', writeLimiter, requireAuth, async (req, res) => {
 // relayer's tank; any guard failing returns 503 and the dashboard falls back to self-paid.
 router.post('/redeem', writeLimiter, requireAuth, async (req, res) => {
   try {
-    const result = await drip.sponsorOne(req.identity.identityKey);
+    const result = await drip.sponsorOne(req.identity.identityKey, { recipient: req.body && req.body.to });
     if (result.error) {
       const code = ['gas_too_high', 'relayer_empty', 'sponsor_off', 'no_relayer', 'redeem_not_open', 'unfunded', 'budget_spent'].includes(result.error) ? 503
         : result.error === 'redeem_pending' ? 202
+        : result.error === 'voucher_live' ? 409
         : result.error === 'redeem_failed' ? 500 : 400;
       return res.status(code).json(result);
     }

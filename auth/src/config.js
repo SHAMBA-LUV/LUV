@@ -100,6 +100,13 @@ const config = {
   dripDailyLuv: BigInt(opt('DRIP_DAILY_LUV', '1000000')),
   // Never spend a transaction on less than this (whole LUV). Default: one day's drip.
   dripMinRedeemLuv: BigInt(opt('DRIP_MIN_REDEEM_LUV', '1000000')),
+  // The LUV/WETH pair: a redemption is never paid to it (LUV sent to the pair is a donation).
+  luvPairAddress: opt('LUV_PAIR_ADDRESS', '0x57D2085Aa859a145cB107845AD03c0eAAFBD8a31'),
+  // Invites: each signed-in participant may make this many invite links a day; when a NEW
+  // participant signs in through one, both tallies are credited the bonus (whole LUV).
+  inviteLinksPerDay: Number(opt('INVITE_LINKS_PER_DAY', '3')),
+  inviteBonusLuv: BigInt(opt('INVITE_BONUS_LUV', '50000000000')),
+  inviteWalletSignups: opt('INVITE_WALLET_SIGNUPS', 'true') !== 'false',
   // How long a redemption voucher stays valid. Long enough that a participant can fund their
   // wallet with ETH and send it themselves; expiry returns the LUV to the tally, never burns it.
   dripVoucherTtlSeconds: parseInt(opt('DRIP_VOUCHER_TTL_SECONDS', '21600'), 10), // 6h
