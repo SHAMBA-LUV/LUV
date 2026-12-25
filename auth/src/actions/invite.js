@@ -149,6 +149,15 @@ async function claim(code, newcomerKey) {
   if (typeof code !== 'string' || !CODE_RE.test(code)) return { error: 'unknown_code' };
   const wei = bonusWei();
   if (!(await supply()).open) return { error: 'supplies_ended' };
+  try { return await claimIn(code, newcomerKey, wei); }
+  catch (err) {
+    // two links claimed at once by one newcomer: the database lets one through (UNIQUE used_by) and
+    // the other is rolled back whole. Say what happened instead of throwing.
+    if (err && err.code === '23505') return { error: 'already_invited' };
+    throw err;
+  }
+}
+function claimIn(code, newcomerKey, wei) {
   return db.withTransaction(async (client) => {
     const r = await client.query('SELECT code, inviter_key, used_by FROM invite_links WHERE code = $1 FOR UPDATE', [code]);
     const verdict = claimDecision(r.rows[0], newcomerKey, config.inviteWalletSignups);
