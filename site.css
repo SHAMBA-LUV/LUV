@@ -243,3 +243,32 @@ h1 [data-luv-tick].up{color:var(--verified)} h1 [data-luv-tick].dn{color:#ff7b9c
 .luvval{display:flex;flex-wrap:wrap;gap:12px 40px;margin:16px 0 10px}
 .luvval dt{color:var(--muted);font-size:.9rem} .luvval dd{font-size:1.35rem;font-weight:600;color:var(--gold-2);overflow-wrap:anywhere}
 @media (max-width:640px){.nav .brand{font-size:0;gap:0}}
+.donot{list-style:none;padding:0;margin:10px 0}
+.donot li{padding:6px 0 6px 28px;position:relative}
+.donot li::before{content:'✕';position:absolute;left:4px;color:var(--pink);font-weight:700}
+.ethtop{margin:0 0 6px;font-family:var(--mono)}
+.ethtop .lbl{color:#aeb8ee;font-size:.9rem;margin-right:6px}
+.ethtop b{color:#c9d1fa;font-size:1.45rem;font-weight:700}
+.ethtop i{font-style:normal;margin-left:6px}
+.ethtop i.up{color:var(--verified)} .ethtop i.dn{color:#ff7b9c}
+.pairs .buy.pair{font-size:.92rem;padding:10px 16px}
+.pairs .buy.pair img{width:18px;height:18px}
+.pairsnote{color:var(--muted);font-size:.85rem;margin-top:0}
+.pairs{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0 8px}
+.ethtop .top{display:inline-block;margin-right:18px;white-space:nowrap}
+.stat.rows{display:block;margin-top:14px}
+.stat.rows>div{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:10px 2px;margin:0;border:0;border-bottom:1px solid var(--seam);border-radius:0;background:none;box-shadow:none;text-align:left}
+.stat.rows>div>span{order:-1;flex:1 1 auto;color:var(--ink-2)}
+.stat.rows>div>b{flex:0 0 auto;white-space:nowrap;font-variant-numeric:tabular-nums}
+.stat.rows>div>span{color:var(--ink);font-weight:600;letter-spacing:.04em}
+.stat.rows>div>span small{display:block;color:var(--muted);font-weight:400;letter-spacing:0;font-size:.82rem}
+.xline{margin:0 0 10px;font-size:1.1rem;color:var(--ink)}
+.xline b{color:var(--gold-2);font-variant-numeric:tabular-nums}
+.conv{margin:22px 0 6px;padding:16px;border:1px solid var(--seam);border-radius:12px;background:var(--surface)}
+.conv h2{font-size:1.15rem;margin:0 0 8px}
+.convrate{margin:0;font-family:var(--mono);overflow-wrap:anywhere}
+.convrate b{color:var(--gold-2)}
+.convrate.sub{color:var(--muted);font-size:.9rem;margin-bottom:10px}
+.conv label{display:block;margin-top:8px;color:var(--ink-2);font-size:.9rem}
+.conv input{display:block;width:100%;box-sizing:border-box;margin-top:4px;min-height:44px;padding:8px 10px;border-radius:8px;border:1px solid var(--seam);background:var(--ground);color:var(--ink);font:16px var(--mono)}
+.convout{font-family:var(--mono);margin:10px 0 4px;overflow-wrap:anywhere}
