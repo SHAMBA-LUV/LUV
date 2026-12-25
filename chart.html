@@ -69,7 +69,7 @@
     <label>LUV <input id="conv-luv" value="1" inputmode="decimal" autocomplete="off" spellcheck="false" aria-label="Amount of LUV"></label>
     <label>ETH <input id="conv-eth" inputmode="decimal" autocomplete="off" spellcheck="false" aria-label="Amount of ETH"></label>
     <p class="convout"><span id="conv-wei">…</span> · <span id="conv-usd">…</span></p>
-    <p class="small pairsnote">Exact integer arithmetic on the pair's reserves, shown to 18 decimals. Type in either box. This is the mid price: a real trade also pays the 0.3% pool fee, the 5% LUV fee and its own price impact. <span id="conv-at"></span></p>
+    <p class="small pairsnote">Exact integer arithmetic on the pair's reserves. LUV, wei and ETH are shown to 18 decimals; USDC to its own 6. Type in either box. This is the mid price: a real trade also pays the 0.3% pool fee, the 5% LUV fee and its own price impact. <span id="conv-at"></span></p>
   </div>
   <div class="pairs" id="pairs"><a class="buy pair" href="https://app.uniswap.org/swap?chain=mainnet&amp;inputCurrency=0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48&amp;outputCurrency=0x2711111111683B8708cb9a48cBf36a51315F8254" target="_blank" rel="noopener" title="Uniswap, preset USDC to LUV. Set slippage to about 10%."><img src="gfx/brand/uniswap_icon_white.svg" alt="Uniswap"><span>LUV / USDC</span></a><a class="buy pair" href="https://app.uniswap.org/swap?chain=mainnet&amp;inputCurrency=ETH&amp;outputCurrency=0x2711111111683B8708cb9a48cBf36a51315F8254&amp;exactAmount=0.01&amp;exactField=input" target="_blank" rel="noopener" title="Uniswap, preset 0.01 ETH to LUV. Set slippage to about 10%."><img src="gfx/brand/uniswap_icon_white.svg" alt="Uniswap"><span>LUV / ETH · 0.01</span></a><a class="buy pair" href="https://app.uniswap.org/swap?chain=mainnet&amp;inputCurrency=0x2260FAC5E5542a773Aa44fBCfeDf7C193bc2C599&amp;outputCurrency=0x2711111111683B8708cb9a48cBf36a51315F8254&amp;exactAmount=0.0001&amp;exactField=input" target="_blank" rel="noopener" title="Uniswap, preset 0.0001 WBTC to LUV. Set slippage to about 10%."><img src="gfx/brand/uniswap_icon_white.svg" alt="Uniswap"><span>LUV / BTC · 0.0001</span></a><a class="buy pair" href="https://app.uniswap.org/swap?chain=mainnet&amp;inputCurrency=0xD31a59c85aE9D8edEFeC411D448f90841571b89c&amp;outputCurrency=0x2711111111683B8708cb9a48cBf36a51315F8254&amp;exactAmount=0.1&amp;exactField=input" target="_blank" rel="noopener" title="Uniswap, preset 0.1 wrapped SOL to LUV. Set slippage to about 10%."><img src="gfx/brand/uniswap_icon_white.svg" alt="Uniswap"><span>LUV / SOL · 0.1</span></a></div>
   <p class="small pairsnote">Each button opens Uniswap on Ethereum with the pair and amount filled in. BTC and SOL are the wrapped tokens on Ethereum. No affiliation with Uniswap is implied.</p>
@@ -139,9 +139,9 @@
     <li><a href="https://github.com/SHAMBA-LUV" target="_blank" rel="noopener">github.com/SHAMBA-LUV</a></li></ul></div>
   <div><p class="mark">Follow</p><ul><li><a href="https://x.com/shambaluv" target="_blank" rel="noopener">@shambaluv</a> · <a href="https://t.me/+yTfFYQlH53pmODcx" target="_blank" rel="noopener">Telegram</a></li><li><a href="mailto:luv@pythai.net">luv@pythai.net</a></li></ul></div>
 </div></footer>
-<script src="site.js?v=15"></script>
+<script src="site.js?v=16"></script>
 <script src="topprices.js?v=1"></script>
-<script src="conv.js?v=1"></script>
+<script src="conv.js?v=2"></script>
 <script src="luvchart.js?v=16"></script>
 <script src="emotonomic.js?v=1"></script>
 </body>

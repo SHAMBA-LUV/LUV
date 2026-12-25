@@ -22,6 +22,11 @@
     var w = (v / E18).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ","), f = (v % E18).toString().padStart(18, "0");
     return w + "." + f;
   }
+  // USDC has 6 decimals: integer in millionths of a dollar -> "1,234.500000"
+  function show6(v) {
+    var M = 1000000n;
+    return (v / M).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",") + "." + (v % M).toString().padStart(6, "0");
+  }
   function paint() {
     if (r0 === 0n) return;
     // 1 LUV in wei, carried to 18 decimals of a wei: r1 * 1e18 / r0 is wei per LUV, so scale once more by 1e18
@@ -31,7 +36,7 @@
     if (last === "luv") { luv = parse18($("conv-luv").value); if (luv === null) return; eth = luv * r1 / r0; $("conv-eth").value = show18(eth).replace(/,/g, ""); }
     else { eth = parse18($("conv-eth").value); if (eth === null) return; luv = eth * r0 / r1; $("conv-luv").value = show18(luv).replace(/,/g, ""); }
     $("conv-wei").textContent = eth.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",") + " wei";
-    $("conv-usd").textContent = ethUsd6 > 0n ? "$" + show18(eth * ethUsd6 / 1000000n) + " USDC" : "…";
+    $("conv-usd").textContent = ethUsd6 > 0n ? "$" + show6(eth * ethUsd6 / E18) + " USDC" : "…";
   }
   function read() {
     Promise.all([rpc("eth_call", [{ to: PAIR, data: "0x0902f1ac" }, "latest"]), rpc("eth_blockNumber", [])]).then(function (a) {

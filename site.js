@@ -119,7 +119,7 @@
 
   // 3b. add LUV to MetaMask — switch to Ethereum mainnet first, then wallet_watchAsset with the LUV mark.
   //     Other chains follow when the LUVbridge is live. No provider → MetaMask deep link (mobile) / install page.
-  var LUV_ASSET = { type: "ERC20", options: { address: "0x2711111111683B8708cb9a48cBf36a51315F8254", symbol: "LUV", decimals: 18, image: "https://luv.pythai.net/gfx/logo.png" } };
+  var LUV_ASSET = { type: "ERC20", options: { address: "0x2711111111683B8708cb9a48cBf36a51315F8254", symbol: "LUV", decimals: 18, image: "https://luv.pythai.net/gfx/luv-128.png" } };
   document.querySelectorAll(".addmm").forEach(function (b) {
     var label = b.textContent;
     var say = function (t, ok) { b.textContent = t; b.setAttribute("data-done", ok ? "1" : "0"); setTimeout(function () { b.textContent = label; b.removeAttribute("data-done"); }, 2600); };
