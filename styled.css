@@ -1,0 +1,126 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* styled.css — the LUV dapp's own dress, over site.css and app.css: the LUV themes, the 18 places in depth,
+   the vault, the checked SEND, the recovery words, the footer, and every screen from a phone to a television. */
+
+
+/* LUV themes: the same wallet in four lights. Chosen in the vault, kept on this device. */
+html[data-theme="heart"]{--ground:#12060c;--surface:#1c0a14;--raised:#2a101e;--seam:#44192f;--edge:#6a2646;--edge-2:#93365f;--frame:#ff8fb4;--ink:#fff3f7;--ink-2:#f0c6d5;--muted:#c391a6;--gold:#ff6f9f;--gold-2:#ffc2d6;--on-gold:#2a0312}
+html[data-theme="vault"]{--ground:#060a09;--surface:#0c1412;--raised:#13201c;--seam:#1e332c;--edge:#2c4d42;--edge-2:#3d6b5c;--frame:#8fd6bd;--ink:#effff8;--ink-2:#bfe0d3;--muted:#84a89a;--gold:#3ddc97;--gold-2:#a7f3d0;--on-gold:#03170f}
+html[data-theme="midnight"]{--ground:#05070f;--surface:#0b1020;--raised:#121a33;--seam:#1e2a4d;--edge:#2e3f70;--edge-2:#44599a;--frame:#d9b86a;--ink:#f3f6ff;--ink-2:#c3cdea;--muted:#8a97bd;--gold:#e8c26a;--gold-2:#f7dfa0;--on-gold:#1a1400}
+.themes{display:inline-flex;gap:8px;align-items:center}
+.themes button{width:28px;height:28px;border-radius:50%;border:2px solid var(--edge-2);cursor:pointer;padding:0;position:relative}
+.themes button::after{content:"";position:absolute;inset:-9px}   /* a 44px touch target around a small swatch */
+.themes button[aria-pressed="true"]{border-color:var(--ink);box-shadow:0 0 0 2px var(--ground),0 0 0 4px var(--gold)}
+.themes [data-theme-pick="luv"]{background:linear-gradient(135deg,#150d22 50%,#e3b25f 50%)}
+.themes [data-theme-pick="heart"]{background:linear-gradient(135deg,#1c0a14 50%,#ff6f9f 50%)}
+.themes [data-theme-pick="vault"]{background:linear-gradient(135deg,#0c1412 50%,#3ddc97 50%)}
+.themes [data-theme-pick="midnight"]{background:linear-gradient(135deg,#0b1020 50%,#e8c26a 50%)}
+
+/* the 18 places, in depth: six groups of three, each a thousand times finer and a shade further in */
+.drip-frac{display:inline-flex;flex-wrap:wrap;align-items:baseline}
+.drip-g:not(:empty){margin-left:.22em} .drip-g0:not(:empty){margin-left:0}
+.drip-g1{opacity:.93}.drip-g2{opacity:.86}.drip-g3{opacity:.79}.drip-g4{opacity:.72}.drip-g5{opacity:.66}
+.drip-amt[data-dp="18"]{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:.12em}
+.ww-depth{margin-top:12px;border:1px solid var(--edge);border-radius:10px;background:var(--surface)}
+.ww-depth summary{cursor:pointer;padding:12px 14px;font:600 .92rem var(--sans);color:var(--ink-2);min-height:44px}
+.ww-depth[open] summary{border-bottom:1px solid var(--seam);color:var(--ink)}
+.ww-depth .ww-facts{margin:0;border:0;border-radius:0}
+.ww-depth .ww-facts dd{text-align:right;font-size:.86rem;color:var(--gold-2);font-variant-numeric:tabular-nums}
+.ww-depth>.small{padding:10px 14px 14px;max-width:none}
+.ww-loyal{margin:0 0 16px;padding:12px 14px;border:1px solid var(--edge);border-left:4px solid var(--gold);border-radius:8px;font-size:.92rem;line-height:1.45;color:var(--ink-2);max-width:none}
+.ww-loyal b{display:block;color:var(--gold-2);font:700 .8rem var(--sans);letter-spacing:.13em;margin-bottom:3px}
+.ww-loyal .lbar{display:block;height:6px;border-radius:3px;background:var(--seam);overflow:hidden;margin-top:9px}
+.ww-loyal .lbar i{display:block;height:100%;width:0;background:var(--gold);border-radius:3px}
+.ww-loyal.is-loyal{border-color:#0c9463;border-left-color:#0ecb81;background:rgba(12,148,99,.08)} .ww-loyal.is-loyal b{color:#6ee7b7} .ww-loyal.is-loyal .lbar i{background:#0ecb81}
+
+/* ── the vault: the door plate says who holds the key; each drawer is one place your LUV is ── */
+.ww-vault{padding:24px;border-bottom:2px solid var(--edge-2);background:
+  radial-gradient(120% 90% at 50% 0%,rgba(227,178,95,.09),transparent 62%),var(--ground);box-shadow:inset 0 0 0 1px rgba(245,214,137,.08),inset 0 18px 30px -22px #000}
+.vtop{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
+.vtop h2{font-size:1.5rem;margin:0 auto 0 0}
+.vkey{display:flex;align-items:flex-start;gap:9px;margin:10px 0 0;padding:10px 12px;border:1px solid var(--edge);border-radius:8px;background:var(--surface);font-size:.9rem;line-height:1.4;color:var(--ink-2);max-width:none;flex-basis:100%}
+.vkey i{flex:none;width:10px;height:10px;margin-top:.38em;border-radius:50%;background:var(--muted);box-shadow:0 0 0 3px rgba(255,255,255,.06)}
+.vkey[data-key=yours] i{background:var(--verified)} .vkey[data-key=open] i{background:var(--gold)} .vkey[data-key=ours] i{background:var(--warn)}
+.vtotal{margin:18px 0 0;font-family:var(--serif);font-size:clamp(1.5rem,5.4vw,2.6rem);line-height:1.15;color:var(--gold-2);font-variant-numeric:tabular-nums lining-nums;overflow-wrap:anywhere;max-width:none}
+.vtotal small{font:600 1rem var(--sans);color:var(--muted)}
+[data-dp="18"] .vtotal{font-size:clamp(1.02rem,3.9vw,1.9rem)}
+.vsub{color:var(--muted);font-size:.9rem;margin:4px 0 0;max-width:none}
+.vrows{list-style:none;display:grid;gap:10px;margin:18px 0 0}
+.vrow,.vshare{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) auto;gap:8px 16px;align-items:center;padding:14px 16px;border:1px solid var(--edge);border-left:4px solid var(--frame);border-radius:10px;background:linear-gradient(180deg,var(--raised),var(--surface));box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 6px 14px -10px #000}
+.vwhat b{display:block;font:700 .82rem var(--sans);letter-spacing:.11em;text-transform:uppercase;color:var(--ink)}
+.vwhat span{display:block;margin-top:3px;font-size:.84rem;line-height:1.4;color:var(--muted)}
+.vfig{text-align:right;min-width:0;font-variant-numeric:tabular-nums}
+.vfig .fig{font:600 clamp(.95rem,2.5vw,1.2rem) var(--mono);color:var(--gold-2);overflow-wrap:anywhere}
+[data-dp="18"] .vfig .fig{font-size:clamp(.74rem,2.1vw,.95rem)}
+.vfig small{color:var(--muted);font-size:.8rem} .vfig .sub{display:block;font-size:.8rem;color:var(--muted)} .vfig .sub:empty{display:none}
+.vrow .wact,.vshare .wact{min-width:104px;min-height:44px}
+.wact[disabled]{border-color:var(--seam);color:var(--muted);cursor:not-allowed}
+.wact.send,#sendbtn2{background:var(--gold);color:var(--on-gold);border-color:var(--gold);font-weight:800;letter-spacing:.04em}
+.wact.send:hover,#sendbtn2:hover{background:var(--gold-2);color:var(--on-gold)}
+#row-drip{border-left-color:#0ecb81} #row-held{border-left-color:var(--warn);grid-template-columns:minmax(0,1fr) minmax(0,1.25fr)}
+.vshare{margin-top:10px;grid-template-columns:minmax(0,1fr) auto auto;border-left-color:var(--pink)}
+.vsay{margin:14px 0 0;max-width:none}
+@media (max-width:640px){
+  .ww-vault{padding:20px 16px}
+  .vrow,.vshare,#row-held{grid-template-columns:1fr auto}
+  .vrow .vwhat,.vshare .vwhat{grid-column:1/-1}
+  .vfig{text-align:left}
+  .vshare .btn{grid-column:1/-1;justify-content:center}
+}
+.chainline{margin:14px 0 0;font:.8rem/1.45 var(--mono);color:var(--muted);max-width:none}
+
+/* ── SEND: where, how much, checked, then read and confirm ── */
+.modalcard{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain}
+.inrow{display:flex;gap:8px;margin-top:4px} .inrow input{margin-top:0;min-width:0;flex:1} .inrow .btn{flex:none;min-height:44px}
+.sendcheck{margin:6px 0 0;font-size:.84rem;line-height:1.4;color:var(--muted);min-height:1.4em;overflow-wrap:anywhere;max-width:none}
+.sendcheck.good{color:var(--verified)} .sendcheck.bad{color:#ff8a8a} .sendcheck.warn{color:var(--warn)}
+.sendwarn{list-style:none;display:grid;gap:8px;margin:0 0 4px} .sendwarn:empty{display:none}
+.sendwarn li{padding:10px 12px;border:1px solid var(--warn);border-radius:8px;background:rgba(255,179,71,.08);color:var(--ink);font-size:.9rem;line-height:1.45}
+#send-review .ww-facts{margin:10px 0 12px} #send-review .ww-facts dd{text-align:right;font-size:.84rem;max-width:100%}
+#send-review .ww-facts dt{font-size:.86rem}
+.verbbox{margin-top:16px;border-top:1px solid var(--seam);padding-top:6px}
+.verbbox summary{cursor:pointer;color:var(--ink-2);font-size:.9rem;min-height:40px;display:flex;align-items:center}
+.wmodal .modalcard{border-color:var(--frame)}
+
+/* the recovery phrase: twelve numbered words, shown for a minute */
+.words{list-style:none;counter-reset:w;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:12px 0;padding:12px;border:1px solid var(--warn);border-radius:8px;background:var(--ground)}
+.words li{counter-increment:w;font:600 .92rem var(--mono);color:#fff;padding:6px 8px;border-radius:6px;background:var(--raised);user-select:all}
+.words li::before{content:counter(w) ". ";color:var(--muted);font-weight:400}
+@media (max-width:420px){.words{grid-template-columns:repeat(2,1fr)}}
+
+/* ── the footer, on one calm band ── */
+footer{padding:18px 0 26px;font-size:.84rem;line-height:1.5}
+footer .wrap{display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;gap:6px 22px;max-width:980px;text-align:center}
+footer .wrap>p{margin:0;max-width:none;display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;gap:4px 12px}
+footer .fline{flex-basis:100%}
+footer .addr{font-family:var(--mono);overflow-wrap:anywhere}
+footer .marks{display:inline-flex;margin:0}
+
+/* ── every screen: a phone in one hand, a tablet, a laptop, a desk, a television across the room ── */
+body{font-size:1.0625rem}
+.appwrap{max-width:820px}
+@media (max-width:400px){.ww-pane,.ww-drip,.ww-own{padding-left:16px;padding-right:16px}.ww-bar{gap:8px}.ww-creed{font-size:.78rem;gap:8px}.wact{min-width:0;flex:1}}
+@media (min-width:700px) and (max-width:1023px){.appwrap{max-width:720px}}
+@media (min-width:1280px){.appwrap{max-width:900px}}
+@media (min-width:1920px){html{font-size:20px}.appwrap{max-width:1040px}.nav .wrap,footer .wrap{max-width:1400px}}
+@media (min-width:2560px){html{font-size:26px}.appwrap{max-width:1200px}}
+@media (min-width:3200px){html{font-size:32px}}
+/* a remote control or a keyboard: what is focused is unmistakable from across a room */
+@media (min-width:1920px){:focus-visible{outline-width:4px!important}}
+@media (hover:none){.btn,.wact,.ww-out,.ww-addr{min-height:44px}}
+.field.wide{width:100%}
+
+/* a phone: the whole LUV on one line, the 18 places and the unit on the next, large enough to read */
+@media (max-width:640px){
+  .drip-amt[data-dp="18"] .drip-whole,.drip-amt[data-dp="6"] .drip-whole{flex-basis:100%}
+  .drip-amt[data-dp="6"]{display:flex;flex-wrap:wrap;align-items:baseline}
+  .drip-amt[data-dp="18"] .drip-frac{font-size:.4em}
+  .drip-amt[data-dp="18"] .drip-unit,.drip-amt[data-dp="6"] .drip-unit{font-size:.9rem}
+  .vrow,.vshare,#row-held{grid-template-columns:1fr}
+  .vrow .wact,.vshare .wact{width:100%}
+  [data-dp="18"] .vfig .fig{font-size:clamp(.8rem,3.5vw,.95rem)}
+}
+
+/* the value of 1 LUV and the price of 1 trillion: said together, wherever LUV is counted */
+.vprice{margin:14px 0 0;padding:12px 14px;border:1px solid var(--edge);border-radius:10px;background:var(--surface);gap:8px 36px}
+.vprice dd{font-size:1.15rem}

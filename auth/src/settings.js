@@ -22,6 +22,10 @@ const num = (def, min, max, label) => ({ type: 'number', def, min, max, label })
 const SPEC = {
   drip_enabled: bool(() => true, 'LUVdrip on'),
   drip_season_end: int(() => config.dripSeasonEnd || 0, 0, 4102444800, 'Drip end date (epoch seconds, 0 = none)'),
+  loyalty_enabled: bool(() => true, 'LOYALTY on (reward, then week-long drips)'),
+  loyalty_after_days: int(() => 3, 1, 365, 'LOYALTY after this many days of drip collected'),
+  loyalty_bonus_luv: int(() => 1000000, 0, 1e12, 'LOYALTY reward (LUV, once)'),
+  loyalty_window_days: int(() => 7, 1, 31, 'A loyal drip runs this many days at a time'),
   drip_min_redeem_luv: int(() => Number(config.dripMinRedeemLuv), 1, 1e12, 'Minimum redeem (LUV)'),
   sponsor_enabled: bool(() => config.dripSponsor, 'Project pays redeem gas'),
   sponsor_max_gwei: num(() => config.sponsorMaxGwei, 0.01, 500, 'Gas ceiling (gwei)'),

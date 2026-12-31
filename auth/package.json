@@ -13,6 +13,7 @@
     "selftest:batch": "node test/batch-selftest.mjs",
     "selftest:drip": "node test/drip-selftest.mjs",
     "selftest:drip-e2e": "node test/drip-e2e.mjs",
+    "selftest:loyalty": "node test/loyalty-db.mjs",
     "selftest:rewards-e2e": "node test/rewards-e2e.mjs"
   },
   "engines": {

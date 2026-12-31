@@ -175,6 +175,16 @@ ALTER TABLE drip_state ADD COLUMN IF NOT EXISTS held_wei NUMERIC(78, 0) NOT NULL
 -- What it cannot see is one human holding two unrelated social accounts; that is what makes
 -- the social account, not the wallet, the Sybil unit in the first place.
 ALTER TABLE drip_state ADD COLUMN IF NOT EXISTS wallet TEXT;
+
+-- ── LOYALTY ───────────────────────────────────────────────────────────────────────────────
+-- dripped_wei: lifetime LUV the clock itself has settled for this participant (share rewards and
+--   the loyalty reward are not in it). Counted from the day this column was added.
+-- loyal_at:    when the drip paid had reached the mark (three days' LUV by default). From then
+--   on a window is a week (window_ends_at − window_started_at says so; cap_wei holds the week).
+-- loyalty_wei: the reward credited to banked_wei at that moment, once.
+ALTER TABLE drip_state ADD COLUMN IF NOT EXISTS dripped_wei NUMERIC(78, 0) NOT NULL DEFAULT 0;
+ALTER TABLE drip_state ADD COLUMN IF NOT EXISTS loyal_at TIMESTAMPTZ;
+ALTER TABLE drip_state ADD COLUMN IF NOT EXISTS loyalty_wei NUMERIC(78, 0) NOT NULL DEFAULT 0;
 CREATE UNIQUE INDEX IF NOT EXISTS idx_drip_state_wallet ON drip_state (wallet) WHERE wallet IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_identities_email_lower ON identities (lower(email)) WHERE email IS NOT NULL;
 

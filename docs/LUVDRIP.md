@@ -73,6 +73,32 @@ also where the dashboard's button unlocks.
 drip → COLLECT (free: banks it, clock restarts) → the tally grows → REDEEM (one tx, gas in ETH)
 ```
 
+## LOYALTY — three days collected, then a week at a time
+
+One day is 24 h × 60 min × 60 s = **86,400 seconds**. One day's LUV is 1,000,000, so the drip is
+1,000,000 ÷ 86,400 = **11.574074074074074074 LUV per second**, with 2/27 of a wei left over each
+second (in wei: 11,574,074,074,074,074,074 and remainder 6,400 of 86,400). The ledger never adds
+that rate up; it computes `cap × elapsed ms ÷ window ms`, floored to the wei.
+
+When the drip itself has paid a participant **three days' LUV (3,000,000)**, they are LOYAL:
+
+- a **LOYALTY reward** joins COLLECTED, once (default 1,000,000 LUV);
+- from then on a window is a **week**: 7,000,000 LUV over 604,800 seconds. Because
+  `7·cap × elapsed ÷ (7·24h) = cap × elapsed ÷ 24h` before the floor, a week pays the same wei at
+  every millisecond that seven back-to-back days would. One COLLECT (or one sign-in) a week keeps
+  it flowing.
+
+The measure is `drip_state.dripped_wei`: the lifetime LUV the clock has settled. Share rewards and
+the loyalty reward are not in it. It is counted from the day the column was added (2026-12-31), so
+LUV dripped before then does not count toward the mark. The mark is read on COLLECT and on a
+sign-in that finds the window complete; the reward is written to `admin_audit` (`event = 'loyalty'`).
+
+Admin settings (`reward_settings`, editable on the rewards desk): `loyalty_enabled` (true),
+`loyalty_after_days` (3), `loyalty_bonus_luv` (1,000,000), `loyalty_window_days` (7). `GET
+/airdrop/drip` adds `windowMs`, `windowDays`, `windowLuv`, `drippedWei`, `loyal`, `loyalAt`,
+`loyaltyWei`, `loyaltyNeedWei`, `loyaltyBonusWei`, `loyaltyWindowDays`; `dailyWei` stays one day's
+share and `capWei` is the whole window. Test: `npm run selftest:loyalty` (a real PostgreSQL, 22 checks).
+
 ## No end date
 
 The drip is **ongoing** (operator, 2026-12-22). The first 100 days ran from 2026-08-12 to

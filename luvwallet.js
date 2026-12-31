@@ -23,31 +23,90 @@
     $("cw-create").hidden = has; $("cw-import").hidden = has; $("cw-pass").hidden = has;
     $("cw-unlock").hidden = !has || !!wallet; $("cw-lock").hidden = !wallet; $("cw-bind").hidden = !wallet; $("cw-sign").hidden = !wallet;
     $("cw-export").hidden = !has; $("cw-reveal").hidden = !wallet; $("cw-shred").hidden = !has;
+    if ($("cw-phrase")) $("cw-phrase").hidden = !(wallet && wallet.mnemonic && wallet.mnemonic.phrase);
+    if ($("cw-secretrow") && has) { $("cw-secretrow").hidden = true; $("cw-secret").value = ""; }
+    if (!wallet) hideWords();
     addrEl.textContent = a || "no wallet on this machine yet";
     st.textContent = has ? (wallet ? "unlocked on this machine · the key never leaves it" : "locked on this machine") : "none on this machine";
     st.className = "state " + (has ? "client" : "");
     document.dispatchEvent(new CustomEvent("luvwallet:state", { detail: { address: a, unlocked: !!wallet } }));
   }
+  // The recovery phrase: twelve words that ARE the wallet. Shown as a numbered list for a minute, then
+  // overwritten in the page and removed; hidden at once when the tab loses focus or the wallet locks.
+  var wordsTimer = null;
+  function hideWords() {
+    var ol = $("cw-words"); if (!ol) return; clearTimeout(wordsTimer); wordsTimer = null;
+    for (var i = 0; i < PASSES; i++) Array.prototype.forEach.call(ol.children, function (li) { li.textContent = rnd(4); });
+    ol.replaceChildren(); ol.hidden = true;
+  }
+  function showWords(w, secs) {
+    var ol = $("cw-words"); if (!ol || !w || !w.mnemonic || !w.mnemonic.phrase) return false;
+    ol.replaceChildren.apply(ol, w.mnemonic.phrase.split(" ").map(function (word) { var li = document.createElement("li"); li.textContent = word; return li; }));
+    ol.hidden = false; clearTimeout(wordsTimer); wordsTimer = setTimeout(hideWords, (secs || 60) * 1000);
+    return true;
+  }
+  window.addEventListener("blur", hideWords);
+  document.addEventListener("visibilitychange", function () { if (document.hidden) hideWords(); });
   function passphrase() { var v = ($("cw-pass") && $("cw-pass").value) || ""; if (v.length < 8) { say("choose a passphrase of at least 8 characters — it protects the keystore on this machine"); return null; } return v; }
   async function save(w, pw) {
     say("encrypting the keystore on this machine…");
-    var json = await w.encrypt(pw, { scrypt: { N: 1 << 17 } });
+    var json = await w.encrypt(pw);   // scrypt N = 2^17 (the library default), AES-128-CTR; an options object here is taken for a progress callback and throws
     try { localStorage.setItem(KS, json); localStorage.setItem(KA, w.address); } catch (e) { say("this browser refused to store the keystore (private mode?) — download it instead"); }
-    wallet = w; paint(); say("wallet created on this machine: " + w.address + ". Download the keystore and keep the passphrase.", true);
+    wallet = w; paint();
+    var shown = showWords(w, 120);
+    say("wallet on this machine: " + w.address + ". " + (shown ? "Write down the 12 words below, in order, on paper: they restore this wallet anywhere, and they are shown for two minutes. " : "") + "Download the keystore and keep the passphrase.", true);
   }
   $("cw-create").addEventListener("click", async function () { var pw = passphrase(); if (!pw) return; await save(E.Wallet.createRandom(), pw); });
   $("cw-import").addEventListener("click", async function () {
     var pw = passphrase(); if (!pw) return;
-    var raw = prompt("paste a private key (0x…) or a keystore JSON to import into this machine"); if (!raw) return;
-    try { var w = raw.trim().startsWith("{") ? await E.Wallet.fromEncryptedJson(raw.trim(), prompt("the keystore's passphrase") || "") : new E.Wallet(raw.trim()); await save(w, pw); }
-    catch (e) { say("could not import: " + (e.message || e)); }
+    var row = $("cw-secretrow"), field = $("cw-secret");
+    if (row && row.hidden) { row.hidden = false; field.focus(); say("paste your 12 or 24 words, a private key, or a keystore’s text in the field, then press import again"); return; }
+    var raw = ((field && field.value) || "").trim(); if (!raw) { say("nothing to import yet: paste it in the field"); if (field) field.focus(); return; }
+    try {
+      var w;
+      if (raw.charAt(0) === "{") { try { w = await E.Wallet.fromEncryptedJson(raw, pw); } catch (e1) { w = await E.Wallet.fromEncryptedJson(raw, prompt("the keystore's own passphrase") || ""); } }
+      else if (/^(0x)?[0-9a-fA-F]{64}$/.test(raw)) w = new E.Wallet(raw);
+      else {
+        var words = raw.toLowerCase().split(/[\s,]+/).filter(Boolean);
+        if ([12, 15, 18, 21, 24].indexOf(words.length) < 0) throw new Error("a recovery phrase is 12 or 24 words; this is " + words.length);
+        w = E.Wallet.fromPhrase(words.join(" "));     // checks every word and the phrase's checksum
+      }
+      field.value = "";
+      await save(w, pw);
+    } catch (e) { say("could not import: " + String((e && (e.shortMessage || e.message)) || e).slice(0, 140)); }
   });
+  if ($("cw-phrase")) $("cw-phrase").addEventListener("click", function () { if (wallet && !showWords(wallet, 60)) say("this wallet was imported from a key, so it has no recovery words: download the keystore instead"); });
+  function lock(why) { wallet = null; clearTimeout(timer); paint(); say(why || "locked"); }
+  async function unlock(pw) {
+    if (!stored()) throw new Error("no wallet on this machine");
+    var w = await E.Wallet.fromEncryptedJson(stored(), pw);   // throws on a wrong passphrase
+    wallet = w; paint(); clearTimeout(timer); timer = setTimeout(function () { lock("locked again after 10 minutes"); }, 600000);
+    return w.address;
+  }
   $("cw-unlock").addEventListener("click", async function () {
     var pw = prompt("passphrase for the keystore on this machine"); if (!pw) return;
-    try { say("unlocking…"); wallet = await E.Wallet.fromEncryptedJson(stored(), pw); paint(); say("unlocked", true); clearTimeout(timer); timer = setTimeout(function () { wallet = null; paint(); say("locked again after 10 minutes"); }, 600000); }
+    try { say("unlocking…"); await unlock(pw); say("unlocked", true); }
     catch (e) { say("wrong passphrase"); }
   });
-  $("cw-lock").addEventListener("click", function () { wallet = null; clearTimeout(timer); paint(); say("locked"); });
+  $("cw-lock").addEventListener("click", function () { lock(); });
+  // What the rest of the page may ask of this wallet. The key itself never leaves this closure: the
+  // page hands over a transaction and gets a signature back. The signer is narrow on purpose. It signs
+  // for Ethereum mainnet only, and nothing that carries ETH: this wallet's ETH is for gas, so no error
+  // elsewhere on the page can make it send ETH away.
+  window.LUVWallet = Object.freeze({
+    has: function () { return !!stored(); },
+    address: function () { return storedAddr(); },
+    unlocked: function () { return !!wallet; },
+    unlock: unlock,
+    lock: function () { lock(); },
+    signTransaction: async function (tx) {
+      if (!wallet) throw Object.assign(new Error("the wallet on this machine is locked"), { code: "LOCKED" });
+      if (!tx || Number(tx.chainId) !== 1) throw new Error("this wallet signs for Ethereum mainnet only");
+      if (tx.value !== undefined && BigInt(tx.value) !== 0n) throw new Error("this wallet does not send ETH from this page");
+      if (!tx.to || !tx.data || tx.data === "0x") throw new Error("not a contract call");
+      return wallet.signTransaction(tx);
+    },
+  });
   $("cw-export").addEventListener("click", function () {
     var json = stored(); if (!json) return; var a = storedAddr() || "wallet";
     var blob = new Blob([json], { type: "application/json" }), u = URL.createObjectURL(blob), l = document.createElement("a"); l.href = u; l.download = "LUVwallet-keystore-" + a.slice(0, 10) + ".json"; document.body.appendChild(l); l.click(); document.body.removeChild(l); setTimeout(function () { URL.revokeObjectURL(u); }, 5000);

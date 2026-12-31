@@ -274,19 +274,73 @@ function perSecond(dailyLuvWei) {
   return Number(wei / 10n ** 18n) / DAY_SEC;
 }
 
-/** What the window has earned by `nowMs`: cap × elapsed ÷ 24h, floored, capped. */
-function windowEarned(startedAtMs, capWei, nowMs) {
+/**
+ * What the window has earned by `nowMs`: cap × elapsed ÷ length, floored, capped.
+ * A window is 24 hours unless `endsAtMs` says otherwise: a LOYAL participant's window is a week
+ * holding seven days' LUV, and since 7·cap × elapsed ÷ (7·24h) = cap × elapsed ÷ 24h before the
+ * floor, a week pays the same wei at every millisecond that seven back-to-back days would.
+ */
+function windowEarned(startedAtMs, capWei, nowMs, endsAtMs) {
+  const length = endsAtMs === undefined ? DAY_MS : BigInt(endsAtMs) - BigInt(startedAtMs);
+  if (length <= 0n) return 0n;               // a share-only row has no window
   let elapsed = BigInt(nowMs) - BigInt(startedAtMs);
   if (elapsed <= 0n) return 0n;
-  if (elapsed > DAY_MS) elapsed = DAY_MS;
-  return (capWei * elapsed) / DAY_MS;
+  if (elapsed > length) elapsed = length;
+  return (capWei * elapsed) / length;
+}
+
+// ── LOYALTY (operator, 2026-12-31) ───────────────────────────────────────────
+//
+// When the drip itself has paid a participant three days' LUV (3,000,000 at a million a day:
+// three days of collecting, since no window pays faster than a day per day), they are LOYAL:
+//   • a LOYALTY reward joins their tally, once;
+//   • from then on a window is a WEEK: seven days' LUV dripping at the same rate, so the drip
+//     runs a whole week at a time instead of stopping each day to wait for a press or a login.
+// `dripped_wei` is the measure: the lifetime LUV settled by the clock. Share rewards and the
+// loyalty reward itself are not in it, so neither can be used to reach the mark sooner.
+// The days, the reward and the length of a loyal window are admin settings (settings.js).
+
+/** The window to arm now: its length in seconds and the LUV it holds. */
+function windowFor(loyal, dailyCapWei, set) {
+  const days = loyal && set.loyalty_enabled ? BigInt(set.loyalty_window_days) : 1n;
+  return { secs: Number(days) * DAY_SEC, capWei: dailyCapWei * days, days: Number(days) };
+}
+
+/** The drip a participant must have been paid to become loyal, in wei (null when loyalty is off). */
+function loyaltyNeedWei(dailyCapWei, set) {
+  return set.loyalty_enabled ? dailyCapWei * BigInt(set.loyalty_after_days) : null;
+}
+
+/**
+ * Inside the caller's transaction, on a row it has locked and settled: if the mark has been
+ * reached and the reward not yet given, give it. The UPDATE's own `loyal_at IS NULL` makes it
+ * once-only whatever races. Returns { loyal, awardedWei?, bankedWei? }.
+ */
+async function loyaltyIn(client, row, dailyCapWei, set) {
+  if (row.loyal_ms) return { loyal: true };
+  const need = loyaltyNeedWei(dailyCapWei, set);
+  if (need === null || need === 0n || BigInt(row.dripped_wei) < need) return { loyal: false };
+  const bonus = BigInt(set.loyalty_bonus_luv) * 10n ** 18n;
+  const u = await client.query(
+    `UPDATE drip_state
+        SET loyal_at = now(), loyalty_wei = $2::numeric, banked_wei = banked_wei + $2::numeric, updated_at = now()
+      WHERE identity_key = $1 AND loyal_at IS NULL
+      RETURNING banked_wei::text`,
+    [row.identity_key, bonus.toString()]
+  );
+  if (!u.rows[0]) return { loyal: true };
+  await settings.audit(client, 'auto', 'loyalty', {
+    identityKey: row.identity_key, bonusWei: bonus.toString(), drippedWei: String(row.dripped_wei), needWei: need.toString(),
+  });
+  return { loyal: true, awardedWei: bonus, bankedWei: u.rows[0].banked_wei };
 }
 
 const SELECT_STATE = `SELECT identity_key,
          (EXTRACT(EPOCH FROM window_started_at) * 1000)::bigint AS started_ms,
          (EXTRACT(EPOCH FROM window_ends_at) * 1000)::bigint    AS ends_ms,
          window_wei::text, cap_wei::text, banked_wei::text, held_wei::text,
-         redeemed_wei::text, windows, share_only
+         redeemed_wei::text, windows, share_only, dripped_wei::text, loyalty_wei::text,
+         (EXTRACT(EPOCH FROM loyal_at) * 1000)::bigint AS loyal_ms
     FROM drip_state WHERE identity_key = $1`;
 
 function shape(row, nowMs) {
@@ -303,6 +357,11 @@ function shape(row, nowMs) {
     heldWei: BigInt(row.held_wei),
     redeemedWei: BigInt(row.redeemed_wei),
     windows: Number(row.windows),
+    windowMs: Number(row.ends_ms) - Number(row.started_ms),
+    drippedWei: BigInt(row.dripped_wei || 0),
+    loyal: !!row.loyal_ms,
+    loyalAt: row.loyal_ms ? Math.floor(Number(row.loyal_ms) / 1000) : null,
+    loyaltyWei: BigInt(row.loyalty_wei || 0),
     shareOnly: row.share_only === true,
     full: windowWei >= capWei,
     flowing: windowWei < capWei && nowMs < Number(row.ends_ms),
@@ -318,19 +377,21 @@ async function settleIn(client, identityKey, nowMs) {
   if (!r.rows[0]) return null;
   const row = r.rows[0];
   const capWei = BigInt(row.cap_wei);
-  const earned = windowEarned(Number(row.started_ms), capWei, nowMs);
+  const earned = windowEarned(Number(row.started_ms), capWei, nowMs, Number(row.ends_ms));
   const already = BigInt(row.window_wei);
   const delta = earned > already ? earned - already : 0n;
   if (delta > 0n) {
     const u = await client.query(
       `UPDATE drip_state
           SET window_wei = $2::numeric, banked_wei = banked_wei + $3::numeric,
+              dripped_wei = dripped_wei + $3::numeric,
               settled_at = now(), updated_at = now()
         WHERE identity_key = $1
         RETURNING (EXTRACT(EPOCH FROM window_started_at) * 1000)::bigint AS started_ms,
                   (EXTRACT(EPOCH FROM window_ends_at) * 1000)::bigint    AS ends_ms,
                   window_wei::text, cap_wei::text, banked_wei::text, held_wei::text,
-                  redeemed_wei::text, windows, share_only, identity_key`,
+                  redeemed_wei::text, windows, share_only, identity_key, dripped_wei::text, loyalty_wei::text,
+                  (EXTRACT(EPOCH FROM loyal_at) * 1000)::bigint AS loyal_ms`,
       [identityKey, earned.toString(), delta.toString()]
     );
     return u.rows[0];
@@ -383,15 +444,19 @@ async function armOnLogin(identityKey) {
     }
     const complete = BigInt(settled.window_wei) >= capWei || nowMs >= Number(settled.ends_ms);
     if (!complete) return { armed: false, firstWindow: false }; // this million is still flowing
+    // a login that finds the window complete is a collection in all but the press: the loyalty
+    // mark is read here too, so nobody has to press COLLECT to be recognised
+    const loy = settled.share_only ? { loyal: false } : await loyaltyIn(client, settled, cap, set);
+    const win = windowFor(loy.loyal, cap, set);
     await client.query(
       `UPDATE drip_state
           SET window_started_at = now(), window_ends_at = now() + make_interval(secs => $2),
               window_wei = 0, cap_wei = $3::numeric, settled_at = now(), share_only = false,
               windows = windows + 1, updated_at = now()
         WHERE identity_key = $1`,
-      [identityKey, DAY_SEC, cap.toString()]
+      [identityKey, win.secs, win.capWei.toString()]
     );
-    return { armed: true, firstWindow: false };
+    return { armed: true, firstWindow: false, windowDays: win.days, loyaltyAwarded: loy.awardedWei ? loy.awardedWei.toString() : undefined };
   });
 }
 
@@ -428,6 +493,9 @@ async function collect(identityKey) {
     // fraction they had already earned.
     if (collected < MIN_COLLECT_WEI) return { error: 'nothing_to_collect', collectable: collected.toString() };
 
+    // LOYALTY is read on the participant's own act, after this window's LUV is in the count
+    const loy = await loyaltyIn(client, row, cap, set);
+    const win = windowFor(loy.loyal, cap, set);
     if (!over) {
       await client.query(
         `UPDATE drip_state
@@ -435,17 +503,21 @@ async function collect(identityKey) {
                 window_wei = 0, cap_wei = $3::numeric, settled_at = now(),
                 windows = windows + 1, updated_at = now()
           WHERE identity_key = $1`,
-        [identityKey, DAY_SEC, cap.toString()]
+        [identityKey, win.secs, win.capWei.toString()]
       );
     }
     return {
       ok: true,
+      loyal: loy.loyal,
+      // set on the one collection that crossed the mark: the reward, already in `accrued`
+      loyaltyAwarded: loy.awardedWei ? loy.awardedWei.toString() : undefined,
+      windowDays: over ? 0 : win.days,
       seasonOver: over,
       // What THIS window had dripped when the button was pressed. It was already banked as
       // it flowed — settlement is continuous — so this is a report of the window's
       // contribution, never a second credit of the same LUV.
       collected: collected.toString(),
-      accrued: row.banked_wei, // the whole tally, which already contains the above
+      accrued: loy.bankedWei || row.banked_wei, // the whole tally, which already contains the above
       restarted: !over,
       note: over
         ? 'the season is complete — this is banked and stays redeemable, and no new million starts'
@@ -487,6 +559,8 @@ async function status(identityKey) {
   const s = shape(row, nowMs);
   const live = await liveVoucher(identityKey);
   const nextWei = await dailyWei();
+  const perDay = s.windowMs > 0 ? (s.capWei * DAY_MS) / BigInt(s.windowMs) : s.capWei;
+  const need = loyaltyNeedWei(nextWei, set);
   return {
     eligible: true,
     social: isSocial(identityKey),
@@ -495,11 +569,24 @@ async function status(identityKey) {
     redeemState: redeemStateOf(s.bankedWei, pay, minRedeem),
     // the figure for THIS window is the cap it was armed with; a mid-window retune never
     // rewrites a day already flowing (`nextDailyWei` is what the next login will arm)
-    dailyLuv: (s.capWei / 10n ** 18n).toString(),
-    dailyWei: s.capWei.toString(),
+    // `dailyWei` is one day's share of it (a loyal window holds a week), `capWei` the whole window
+    dailyLuv: (perDay / 10n ** 18n).toString(),
+    dailyWei: perDay.toString(),
     nextDailyWei: nextWei.toString(),
-    perSecond: perSecond(s.capWei),
-    perSecondWei: (s.capWei / BigInt(DAY_SEC)).toString(), // display; the ledger uses elapsed×cap÷24h
+    perSecond: perSecond(perDay),
+    perSecondWei: (perDay / BigInt(DAY_SEC)).toString(), // display; the ledger uses cap×elapsed÷length
+    // the window's own length and amount: what the meter divides by and counts up to
+    windowMs: s.windowMs,
+    windowDays: s.windowMs > 0 ? s.windowMs / Number(DAY_MS) : 0,
+    windowLuv: (s.capWei / 10n ** 18n).toString(),
+    // loyalty: the drip paid so far, the mark, and what reaching it brings
+    drippedWei: s.drippedWei.toString(),
+    loyal: s.loyal,
+    loyalAt: s.loyalAt,
+    loyaltyWei: s.loyaltyWei.toString(),
+    loyaltyNeedWei: need === null ? null : need.toString(),
+    loyaltyBonusWei: set.loyalty_enabled ? (BigInt(set.loyalty_bonus_luv) * 10n ** 18n).toString() : null,
+    loyaltyWindowDays: set.loyalty_enabled ? set.loyalty_window_days : null,
     serverNow: now,
     // this window's million
     windowStartedAt: s.windowStartedAt,
@@ -973,7 +1060,7 @@ function startSponsorPass() {
 function stopSponsorPass() { if (_sponsorTimer) { clearInterval(_sponsorTimer); _sponsorTimer = null; } }
 
 module.exports = {
-  DAILY_WEI, MIN_REDEEM_WEI, MIN_COLLECT_WEI, perSecond, windowEarned, dailyWei, dripToken, railPresent,
+  DAILY_WEI, MIN_REDEEM_WEI, MIN_COLLECT_WEI, perSecond, windowEarned, windowFor, loyaltyNeedWei, dailyWei, dripToken, railPresent,
   armOnLogin, status, collect, issueVoucher, liveVoucher, seasonEnd, seasonOver, bindWallet,
   markPaid, markShared, releaseExpired, releaseUnshared, reconcile,
   sponsorCandidates, sponsorRedeem, sponsorOne, sponsorBlock, sponsorTick,

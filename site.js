@@ -117,21 +117,37 @@
     });
   });
 
-  // 3b. add LUV to MetaMask — switch to Ethereum mainnet first, then wallet_watchAsset with the LUV mark.
-  //     Other chains follow when the LUVbridge is live. No provider → MetaMask deep link (mobile) / install page.
+  // 3b. add LUV to MetaMask. The wallet is found by EIP-6963 (so another wallet that took window.ethereum
+  //     does not swallow the request), connected first (MetaMask opens no popup for a site it does not know),
+  //     switched to Ethereum mainnet, then asked to watch LUV. Every refusal is said on the button.
   var LUV_ASSET = { type: "ERC20", options: { address: "0x2711111111683B8708cb9a48cBf36a51315F8254", symbol: "LUV", decimals: 18, image: "https://luv.pythai.net/gfx/luv-128.png" } };
+  var found = [];
+  window.addEventListener("eip6963:announceProvider", function (e) { var d = e.detail; if (d && d.provider && d.info && !found.some(function (f) { return f.info.uuid === d.info.uuid; })) found.push(d); });
+  try { window.dispatchEvent(new Event("eip6963:requestProvider")); } catch (e) { /* old browser */ }
+  function metamask() {
+    var hit = found.filter(function (f) { return f.info.rdns === "io.metamask" || /^io\.metamask\./.test(f.info.rdns || ""); })[0];
+    if (hit) return hit.provider;
+    var eth = window.ethereum; if (!eth) return found[0] ? found[0].provider : null;
+    var many = Array.isArray(eth.providers) ? eth.providers.filter(function (p) { return p && p.isMetaMask && !p.isBraveWallet; })[0] : null;
+    return many || eth;
+  }
+  window.LUVAddToWallet = function (say) {
+    var eth = metamask();
+    if (!eth) { var mobile = /Android|iPhone|iPad/i.test(navigator.userAgent); window.open(mobile ? "https://metamask.app.link/dapp/luv.pythai.net" + location.pathname : "https://metamask.io/download/", "_blank", "noopener"); say("no wallet found in this browser", false); return; }
+    say("open MetaMask…", null);
+    eth.request({ method: "eth_requestAccounts" })
+      .then(function () { return eth.request({ method: "wallet_switchEthereumChain", params: [{ chainId: "0x1" }] }).catch(function (e) { if (e && (e.code === 4001 || e.code === -32002)) throw e; }); })
+      .then(function () { return eth.request({ method: "wallet_watchAsset", params: LUV_ASSET }); })
+      .then(function (r) { say(r ? "LUV is in MetaMask" : "not added", !!r); })
+      .catch(function (e) {
+        var c = e && e.code;
+        say(c === 4001 ? "cancelled" : c === -32002 ? "MetaMask is waiting: open it" : c === 4100 ? "unlock MetaMask, then press again" : "MetaMask said no" + (e && e.message ? ": " + String(e.message).slice(0, 60) : ""), false);
+      });
+  };
   document.querySelectorAll(".addmm").forEach(function (b) {
-    var label = b.textContent;
-    var say = function (t, ok) { b.textContent = t; b.setAttribute("data-done", ok ? "1" : "0"); setTimeout(function () { b.textContent = label; b.removeAttribute("data-done"); }, 2600); };
-    b.addEventListener("click", function (ev) {
-      ev.preventDefault();
-      var eth = window.ethereum;
-      if (!eth) { var mobile = /Android|iPhone|iPad/i.test(navigator.userAgent); window.open(mobile ? "https://metamask.app.link/dapp/luv.pythai.net/" : "https://metamask.io/download/", "_blank", "noopener"); return; }
-      var p = eth.request({ method: "wallet_switchEthereumChain", params: [{ chainId: "0x1" }] }).catch(function (e) { if (e && e.code === 4001) throw e; });
-      p.then(function () { return eth.request({ method: "wallet_watchAsset", params: LUV_ASSET }); })
-       .then(function (r) { say(r ? "LUV added to MetaMask" : "not added", !!r); })
-       .catch(function (e) { say(e && e.code === 4001 ? "cancelled" : "MetaMask said no", false); });
-    });
+    var label = b.textContent, t = null;
+    var say = function (text, ok) { b.textContent = text; if (ok === null) b.removeAttribute("data-done"); else b.setAttribute("data-done", ok ? "1" : "0"); clearTimeout(t); t = setTimeout(function () { b.textContent = label; b.removeAttribute("data-done"); }, ok === null ? 60000 : 4200); };
+    b.addEventListener("click", function (ev) { ev.preventDefault(); window.LUVAddToWallet(say); });
   });
 
   // 4. nav — mark the page you are on

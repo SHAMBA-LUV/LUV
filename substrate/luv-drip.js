@@ -9,7 +9,8 @@
  * THE RATE. One million LUV over one day:
  *     1,000,000 LUV / 86,400 s = 11.574074… LUV per second
  *   = one LUV every 86.4 ms  (a LUV lands ~11.57 times a second, all day long)
- *   = 11,574,074,074,074,074,074.074 wei/s (18-dp exact)
+ *   = 11,574,074,074,074,074,074 wei/s and 2/27 of a wei more (cap ÷ 86,400; the ledger never uses this rate,
+ *     it multiplies first and divides last: cap × elapsed ms ÷ 86,400,000, floored to the wei)
  *
  * THE METER NEVER COUNTS PER-SECOND. What the window has earned is a PURE FUNCTION OF TIME:
  *     earned = cap × min(now − windowStart, 24h) ÷ 24h
@@ -54,7 +55,8 @@
   function clock(s) {
     s = Math.max(0, Math.floor(s));
     var p = function (n) { return String(n).padStart(2, '0'); };
-    return p(Math.floor(s / 3600)) + ':' + p(Math.floor((s % 3600) / 60)) + ':' + p(s % 60);
+    var d = Math.floor(s / 86400), t = p(Math.floor((s % 86400) / 3600)) + ':' + p(Math.floor((s % 3600) / 60)) + ':' + p(s % 60);
+    return d ? d + ' d ' + t : t;
   }
 
   /** The window's earned LUV at `atMs`: cap × elapsed ÷ 24h, clamped to [0, cap]. */
@@ -79,11 +81,12 @@
     this.rate = this.dailyLuv / DAY_SEC;
     this.id = opts.identity || 'participant';
     this.mount = typeof opts.mount === 'string' ? document.querySelector(opts.mount) : opts.mount;
-    this.dp = [0, 2, 6, 18].indexOf(opts.dp) >= 0 ? opts.dp : 2;   // decimal places shown: 0 → 2 → 6 → 18 → 0, by a press on the figure
+    this.dp = [0, 2, 6, 18].indexOf(opts.dp) >= 0 ? opts.dp : 18;  // decimal places shown. The standard is all 18; a press on the figure steps 18 → 0 → 2 → 6 → 18
     this._reduced = false;
     try { this._reduced = global.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
     // Until the server answers, the meter shows a window that has not been armed.
-    this.state = { startMs: 0, endMs: 0, armed: false, accruedWei: '0', skewMs: 0, full: false, windowWei: BigInt(0), capWei: BigInt(0), syncMs: 0 };
+    this.state = { startMs: 0, endMs: 0, armed: false, accruedWei: '0', skewMs: 0, full: false, windowWei: BigInt(0), capWei: BigInt(0), syncMs: 0, windowMs: DAY_MS };
+    this.windowLuv = this.dailyLuv;   // what this window holds: a day's LUV, or a week's for a loyal participant
     if (opts.sync) this.sync(opts.sync);
   }
 
@@ -106,6 +109,11 @@
     // The ledger's own figure for this window, to the wei, and the moment this page received it.
     // Between two readings the meter adds cap × (time since) ÷ 24h in whole wei, as the ledger does.
     this.state.capWei = s.capWei ? toBig(s.capWei) : BigInt(this.dailyLuv) * WEI;
+    // A window is a day, or a week once the participant is loyal. The server says which; the
+    // meter divides by the window's own length, exactly as the ledger does.
+    var len = Number(s.windowMs) || (this.state.endMs - this.state.startMs);
+    this.state.windowMs = len > 0 && s.windowMs !== undefined ? Math.round(len) : DAY_MS;
+    this.windowLuv = Number(this.state.capWei / WEI);
     this.state.windowWei = s.windowWei !== undefined ? toBig(s.windowWei) : s.collectable !== undefined ? toBig(s.collectable) : null;
     this.state.syncMs = localNow;
     this.render();
@@ -121,11 +129,11 @@
     var cap = st.capWei, w;
     if (st.windowWei === null) {              // an older server: count from the window's start
       var el = this.serverNowMs() - st.startMs; if (!(el > 0)) return BigInt(0);
-      w = cap * BigInt(Math.min(DAY_MS, Math.floor(el))) / DAY_MS_N;
+      w = cap * BigInt(Math.min(st.windowMs, Math.floor(el))) / BigInt(st.windowMs);
     } else {
       var since = now() - st.syncMs; if (!(since > 0) || st.full) since = 0;
       if (st.endMs && this.serverNowMs() >= st.endMs) return cap;
-      w = st.windowWei + cap * BigInt(Math.min(DAY_MS, Math.floor(since))) / DAY_MS_N;
+      w = st.windowWei + cap * BigInt(Math.min(st.windowMs, Math.floor(since))) / BigInt(st.windowMs);
     }
     return w > cap ? cap : w;
   };
@@ -136,7 +144,7 @@
   };
   /** Is the million still flowing, or is this window complete? */
   Drip.prototype.flowing = function () {
-    return this.state.armed && this.windowLuv() < this.dailyLuv;
+    return this.state.armed && this.liveWei() < this.state.capWei;
   };
   Drip.prototype.full = function () { return this.state.armed && !this.flowing(); };
   /** Seconds until this window's million completes. */
@@ -157,6 +165,11 @@
     var amt = el('div', 'drip-amt', root);
     parts.whole = el('span', 'drip-whole', amt);
     parts.frac = el('span', 'drip-frac', amt);
+    // the 18 places in six groups of three, each one a thousand times finer than the one before:
+    // milli · micro · nano · pico · femto · atto. The last digit is one wei.
+    parts.dot = el('span', 'drip-dot', parts.frac);
+    parts.g = [];
+    for (var gi = 0; gi < 6; gi++) parts.g.push(el('span', 'drip-g drip-g' + gi, parts.frac));
     parts.unit = el('span', 'drip-unit', amt); parts.unit.textContent = 'LUV';
     // the amount ticks many times a second: screen readers get the progress bar, and this as a button
     var self = this;
@@ -178,7 +191,7 @@
   /** Step the decimal places full circle: whole number → 2 → 6 → 18 → whole number. Display only; the ledger keeps all 18. */
   Drip.prototype.nextDp = function () { return this.setDp(this.dp === 0 ? 2 : this.dp === 2 ? 6 : this.dp === 6 ? 18 : 0, true); };
   Drip.prototype.setDp = function (dp, tell) {
-    this.dp = [0, 2, 6, 18].indexOf(dp) >= 0 ? dp : 2;
+    this.dp = [0, 2, 6, 18].indexOf(dp) >= 0 ? dp : 18;
     this.render();
     if (tell && typeof this.onDp === 'function') { try { this.onDp(this.dp); } catch (e) {} }
     return this.dp;
@@ -193,7 +206,8 @@
     var p = this._parts;
     var wei = this.liveWei(); this.shownWei = wei;   // one reading per frame: the bar, the figure and COLLECT all show it
     var luv = Number(wei / BigInt(1000000000000)) / 1e6;
-    var pct = this.dailyLuv ? (luv / this.dailyLuv) * 100 : 0;
+    var pct = this.windowLuv ? Math.min(100, (luv / this.windowLuv) * 100) : 0;
+    var days = Math.round(this.state.windowMs / DAY_MS);
     var flowing = this.flowing();
     var text = fmtWei(wei, this.dp);
     var cut = this.dp ? text.lastIndexOf('.') : text.length;
@@ -203,10 +217,12 @@
       p.amt.title = said + '. Press to change.'; p.amt.setAttribute('aria-label', 'LUVdrip amount. ' + said + '. Press to change.');
     }
     p.root.className = 'drip-flow' + (flowing ? ' on' : '');
-    this.put('label', p.label, 'LUVdrip today');
+    this.put('label', p.label, days === 7 ? 'LUVdrip this week' : days > 1 ? 'LUVdrip, these ' + days + ' days' : 'LUVdrip today');
     this.put('whole', p.whole, text.slice(0, cut));
-    this.put('frac', p.frac, text.slice(cut));
-    this.put('of', p.of, 'of ' + this.dailyLuv.toLocaleString('en-US') + ' LUV');
+    var digits = this.dp ? text.slice(cut + 1) : '';
+    this.put('dot', p.dot, this.dp ? '.' : '');
+    for (var gi = 0; gi < 6; gi++) this.put('g' + gi, p.g[gi], digits.slice(gi * 3, gi * 3 + 3));
+    this.put('of', p.of, 'of ' + this.windowLuv.toLocaleString('en-US') + ' LUV');
     this.put('left', p.left, !this.state.armed ? '' : flowing ? clock(this.remaining()) + ' left' : 'Complete');
     p.fill.style.width = pct.toFixed(2) + '%';
     var whole = String(Math.floor(pct));
@@ -219,17 +235,44 @@
     var self = this;
     var loop = function () {
       self.render();
-      // one-LUV visual granularity (86.4 ms), or a calm 1 s under reduced motion
-      self._timer = setTimeout(loop, self._reduced ? 1000 : Math.max(80, MS_PER_LUV));
+      // The ledger counts in milliseconds, so past six places the figure moves every millisecond: it is
+      // read once per painted frame. At fewer places one reading per LUV (86.4 ms) shows every change.
+      // Under reduced motion, a calm 1 s. A hidden tab stops painting and loses nothing: the figure is
+      // a function of the clock, not a count of frames.
+      if (!self._reduced && self.dp >= 6 && global.requestAnimationFrame) { self._timer = null; self._raf = global.requestAnimationFrame(loop); }
+      else { self._raf = null; self._timer = setTimeout(loop, self._reduced ? 1000 : Math.max(80, MS_PER_LUV)); }
     };
-    loop();
+    this.stop(); loop();
     return this;
   };
-  Drip.prototype.stop = function () { if (this._timer) { clearTimeout(this._timer); this._timer = null; } };
+  Drip.prototype.stop = function () {
+    if (this._timer) { clearTimeout(this._timer); this._timer = null; }
+    if (this._raf && global.cancelAnimationFrame) { global.cancelAnimationFrame(this._raf); this._raf = null; }
+  };
+
+  /**
+   * The measurement itself, as whole numbers of wei (decimal strings), for the page to show in depth.
+   * Nothing here is rounded: perSecondWei and perMsWei are floors, and their remainders are given.
+   */
+  Drip.prototype.measure = function () {
+    var st = this.state, day = BigInt(DAY_SEC);
+    var cap = (st.capWei || BigInt(0)) * DAY_MS_N / BigInt(st.windowMs || DAY_MS);   // one day's LUV, whatever the window's length
+    var since = st.armed && st.syncMs ? Math.max(0, now() - st.syncMs) : 0;
+    return {
+      armed: !!st.armed, full: !!st.full,
+      capWei: cap.toString(), windowCapWei: (st.capWei || BigInt(0)).toString(), windowMs: st.windowMs,
+      perSecondWei: (cap / day).toString(), perSecondRem: (cap % day).toString(),
+      perMsWei: (cap / DAY_MS_N).toString(), perMsRem: (cap % DAY_MS_N).toString(),
+      ledgerWei: st.windowWei === null || st.windowWei === undefined ? null : st.windowWei.toString(),
+      ledgerAtMs: st.syncMs || 0, sinceMs: Math.floor(since),
+      liveWei: this.liveWei().toString(),
+      startMs: st.startMs, endMs: st.endMs, skewMs: Math.round(st.skewMs || 0),
+    };
+  };
 
   var DVLuvDrip = {
     Drip: Drip, RATE: RATE, MS_PER_LUV: MS_PER_LUV, DAILY: DEFAULT_DAILY, DAY_SEC: DAY_SEC,
-    version: '2.3.0', fmtWei: fmtWei,
+    version: '3.0.0', fmtWei: fmtWei,
     perSecond: function (dailyLuv) { return (dailyLuv || DEFAULT_DAILY) / DAY_SEC; },
     earnedAt: earnedAt,
   };
