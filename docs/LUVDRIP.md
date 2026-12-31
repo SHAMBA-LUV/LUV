@@ -162,6 +162,13 @@ delivered on-chain only when someone decides it is worth a transaction.
 
 ## REDEEM — one transaction, two possible payers
 
+**REDEEM is possible at any time, and it is not recommended until the value of the LUV received far exceeds
+the value of the gas of the transaction** (operator, 2026-12-31). Paying their own gas, a participant can
+redeem from one LUV (`selfRedeemState`); the larger minimum (`drip_min_redeem_luv`) applies only when the
+project pays the gas. The page measures both sides (COLLECTED at the pair's price, the gas at the current
+fee) and recommends a redeem only when the LUV is worth at least ten times the gas; until then COLLECT is
+the main action and Redeem stays one press away.
+
 The backend signs an EIP-712 **Redeem** voucher naming the recipient and the accumulated amount:
 
 ```

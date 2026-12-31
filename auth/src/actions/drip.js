@@ -567,6 +567,8 @@ async function status(identityKey) {
     drips: !s.shareOnly,          // false: this tally holds share rewards only
     paused: nextWei === 0n || !set.drip_enabled,
     redeemState: redeemStateOf(s.bankedWei, pay, minRedeem),
+    // paying one's own gas, a redeem is open from one LUV: possible at any time, the participant's call
+    selfRedeemState: redeemStateOf(s.bankedWei, pay, MIN_COLLECT_WEI),
     // the figure for THIS window is the cap it was armed with; a mid-window retune never
     // rewrites a day already flowing (`nextDailyWei` is what the next login will arm)
     // `dailyWei` is one day's share of it (a loyal window holds a week), `capWei` the whole window
@@ -746,7 +748,9 @@ async function issueVoucher(identityKey, options) {
     if (!row) return { error: 'no_drip' };
     let amount = BigInt(row.banked_wei);
     if (cap !== 0n && amount > cap) amount = cap;
-    if (amount < minRedeem) return { error: 'nothing_to_redeem', accrued: row.banked_wei };
+    // REDEEM is possible at any time when the participant pays the gas themselves: the floor is one LUV.
+    // The larger minimum (an admin setting) guards the project's own gas on a sponsored redeem.
+    if (amount < (payer === 'self' ? MIN_COLLECT_WEI : minRedeem)) return { error: 'nothing_to_redeem', accrued: row.banked_wei };
     if (pay.known && (pay.balance < amount || (opts.room && opts.room.balance < amount))) return { error: 'unfunded' };
     if (pay.known && (pay.budgetLeft < amount || (opts.room && opts.room.budget < amount))) return { error: 'budget_spent' };
     await client.query(

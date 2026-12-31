@@ -346,7 +346,8 @@
     const panel = $('droppanel');
     const accrued = big(d.accrued); const dripping = d.eligible && d.drips !== false;
     const collectable = big(d.collectable);
-    const ready = d.redeemState === 'ready';
+    const ready = d.redeemState === 'ready';                               // enough for the project to pay the gas
+    const selfReady = (d.selfRedeemState || d.redeemState) === 'ready';     // paying your own gas: any time, from one LUV
     const free = !!(gas && gas.sponsorActive);
     const canPay = !!eth();
 
@@ -378,12 +379,28 @@
     text('dropmsg', note);
 
     // Redeeming: the project pays when it can; otherwise a connected wallet pays its own gas.
-    const redeemLabel = 'Redeem ' + luv(accrued) + ' LUV' + (free ? ', free' : '');
-    const redeem = ready && (free || canPay) ? (free ? redeemFree : redeemSelf) : null;
+    const redeem = ready && free ? redeemFree : selfReady && canPay ? redeemSelf : null;
+    const redeemLabel = 'Redeem ' + luv(accrued) + ' LUV' + (redeem === redeemFree ? ', free' : '');
+    const selfPays = redeem === redeemSelf;
+    // REDEEM is possible at any time, and not recommended until the LUV received is worth far more than
+    // the gas of the transaction. Both sides are measured here; "far more" is ten times.
+    const FAR = 10;
+    const worthUsd = market && market.oneTrillionUsd != null ? Number(accrued / WEI) / 1e12 * market.oneTrillionUsd : null;
+    const gasUsd = gas && gas.redeemFeeUsd != null ? Number(gas.redeemFeeUsd) : null;
+    const advised = worthUsd === null || gasUsd === null ? null : worthUsd >= gasUsd * FAR;
+    // the balance at which a redeem returns ten times its gas, at today's price and today's fee
+    const needLuv = advised === false && market.oneTrillionUsd > 0 ? gasUsd * FAR / market.oneTrillionUsd * 1e12 : null;
+    const bigLuv = (n) => (n >= 1e12 ? (n / 1e12).toLocaleString('en-US', { maximumFractionDigits: 1 }) + ' trillion' : n >= 1e9 ? (n / 1e9).toLocaleString('en-US', { maximumFractionDigits: 1 }) + ' billion' : Math.ceil(n).toLocaleString('en-US'));
+    const suitable = needLuv ? ' At today’s price and gas, a suitable balance to redeem is about ' + bigLuv(needLuv) + ' LUV (worth ten times the gas). Both move, so this figure moves.' : '';
+    const dollars = (v) => (v >= 1 ? '$' + v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : v > 0 ? '$' + v.toFixed(Math.min(18, 2 - Math.floor(Math.log10(v)))) : '$0');
+    text('redeemadvice', 'REDEEM is possible at any time. It is not recommended until the LUV you receive is worth far more than the gas of the transaction.'
+      + (advised === null ? '' : ' Now: COLLECTED is worth about ' + dollars(worthUsd) + ' and the gas is about ' + dollars(gasUsd) + (selfPays || !free ? '' : ', which we pay')
+        + (advised ? '. It is worth it now.' : '. Not yet: keep collecting.' + suitable)));
+    const adv = $('redeemadvice'); if (adv) adv.dataset.advised = advised === null ? '' : advised ? 'yes' : 'no';
     let reason = '';
-    if (ready && !redeem) reason = 'Redeeming is ready, but free redeeming is off right now. To pay the gas yourself, open this page in a browser with an Ethereum wallet.';
-    else if (ready && !free) reason = 'You pay the Ethereum gas' + (gas && gas.redeemFeeEth ? ', about ' + Number(gas.redeemFeeEth).toFixed(6) + ' ETH' + (gas.redeemFeeUsd != null ? ' ($' + gas.redeemFeeUsd.toFixed(2) + ')' : '') : '') + '.';
-    else if (d.redeemState === 'below_minimum') reason = 'You can redeem to your wallet from ' + luv(d.minRedeemWei) + ' LUV.';
+    if (selfReady && !redeem) reason = 'To redeem now you pay the gas yourself: open this page in a browser with an Ethereum wallet.' + (d.redeemState === 'below_minimum' ? ' We pay the gas from ' + luv(d.minRedeemWei) + ' LUV.' : '');
+    else if (selfPays) reason = 'You pay the Ethereum gas' + (gas && gas.redeemFeeEth ? ', about ' + Number(gas.redeemFeeEth).toFixed(6) + ' ETH' + (gas.redeemFeeUsd != null ? ' ($' + gas.redeemFeeUsd.toFixed(2) + ')' : '') : '') + '.';
+    else if (d.redeemState === 'below_minimum' && !selfReady) reason = 'You can redeem to your wallet from one LUV.';
     else reason = REDEEM_WHY[d.redeemState] || '';
 
     // Collecting comes first when the day is complete (nothing drips until it is pressed).
@@ -393,6 +410,12 @@
     if (state === 'full') {
       setAction('dripmain', 'COLLECT ' + luv2(collectable) + ' LUV and start ' + nextWhat, collect, false, collectKind());
       setAction('dripsecond', redeem ? redeemLabel : '', redeem);
+    } else if (redeem && advised === false && canCollect) {
+      // not worth the gas yet: COLLECT leads, and REDEEM stays one press away, the participant's call
+      const now2 = liveWei();
+      setAction('dripmain', amountLabel(now2), collect, now2 < WEI, collectKind());
+      liveCollect = { id: 'dripmain', min: WEI, text: amountLabel };
+      setAction('dripsecond', redeemLabel + ' now (not recommended yet)', redeem);
     } else if (redeem) {
       setAction('dripmain', redeemLabel, redeem);
       const now2 = liveWei();
@@ -415,7 +438,7 @@
 
     // the vault's own rows carry the same two acts, beside the figures they act on
     canCollectNow = canCollect;
-    const rb = $('redeembtn2'); if (rb) { rb.disabled = !redeem || busy; rb.onclick = redeem; rb.textContent = redeem && free ? 'Redeem, free' : 'Redeem'; rb.title = redeem ? '' : reason; }
+    const rb = $('redeembtn2'); if (rb) { rb.disabled = !redeem || busy; rb.onclick = redeem; rb.textContent = redeem === redeemFree ? 'Redeem, free' : 'Redeem'; rb.title = redeem ? (advised === false ? 'Possible now. Not recommended until the LUV is worth far more than the gas.' : '') : reason; }
     const cb = $('collectbtn2'); if (cb) { cb.disabled = !canCollect || liveWei() < WEI || busy; cb.onclick = collect; }
     const rowd = $('row-drip'); if (rowd) rowd.hidden = !dripping;
     text('dripsub', dripping ? 'of ' + windowLuv + ' LUV ' + (week ? 'this week' : 'today') : '');

@@ -124,3 +124,8 @@ body{font-size:1.0625rem}
 /* the value of 1 LUV and the price of 1 trillion: said together, wherever LUV is counted */
 .vprice{margin:14px 0 0;padding:12px 14px;border:1px solid var(--edge);border-radius:10px;background:var(--surface);gap:8px 36px}
 .vprice dd{font-size:1.15rem}
+
+/* REDEEM: possible at any time, recommended once the LUV far outweighs the gas */
+.ww-advice{margin:10px 0 0;padding:10px 12px;border:1px solid var(--edge);border-left:4px solid var(--muted);border-radius:8px;font-size:.88rem;line-height:1.45;color:var(--ink-2);max-width:none}
+.ww-advice:empty{display:none}
+.ww-advice[data-advised=no]{border-left-color:var(--warn)} .ww-advice[data-advised=yes]{border-left-color:var(--verified)}
