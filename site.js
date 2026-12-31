@@ -117,10 +117,20 @@
     });
   });
 
-  // 3b. add LUV to MetaMask. The wallet is found by EIP-6963 (so another wallet that took window.ethereum
-  //     does not swallow the request), connected first (MetaMask opens no popup for a site it does not know),
-  //     switched to Ethereum mainnet, then asked to watch LUV. Every refusal is said on the button.
+  // 3b. add LUV to a wallet, on any chain LUV is on, or on all of them with one press.
+  //     The wallet is found by EIP-6963 (so another wallet that took window.ethereum does not swallow the
+  //     request), connected first (a wallet opens no popup for a site it does not know), put on the chain
+  //     (offered to the wallet when it does not know it), and only then asked to watch LUV. LUV is never
+  //     added while the wallet is on a different chain than the one named. Every refusal is said on the button.
+  //     Read from each chain on 2026-12-31: the same address, symbol LUV, 18 decimals, on all four.
   var LUV_ASSET = { type: "ERC20", options: { address: "0x2711111111683B8708cb9a48cBf36a51315F8254", symbol: "LUV", decimals: 18, image: "https://luv.pythai.net/gfx/luv-128.png" } };
+  var LUV_CHAINS = [
+    { key: "ethereum", id: 1, name: "Ethereum", coin: "ETH", rpc: "https://ethereum-rpc.publicnode.com", explorer: "https://etherscan.io" },
+    { key: "bnb", id: 56, name: "BNB Chain", coin: "BNB", rpc: "https://bsc-dataseed.binance.org", explorer: "https://bscscan.com" },
+    { key: "injective", id: 1776, name: "Injective", coin: "INJ", rpc: "https://sentry.evm-rpc.injective.network", explorer: "https://blockscout.injective.network" },
+    { key: "zerog", id: 16661, name: "0G Aristotle", coin: "0G", rpc: "https://evmrpc.0g.ai", explorer: "https://chainscan.0g.ai" }
+  ];
+  window.LUV_CHAINS = LUV_CHAINS;
   var found = [];
   window.addEventListener("eip6963:announceProvider", function (e) { var d = e.detail; if (d && d.provider && d.info && !found.some(function (f) { return f.info.uuid === d.info.uuid; })) found.push(d); });
   try { window.dispatchEvent(new Event("eip6963:requestProvider")); } catch (e) { /* old browser */ }
@@ -131,24 +141,98 @@
     var many = Array.isArray(eth.providers) ? eth.providers.filter(function (p) { return p && p.isMetaMask && !p.isBraveWallet; })[0] : null;
     return many || eth;
   }
-  window.LUVAddToWallet = function (say) {
+  var hex = function (n) { return "0x" + Number(n).toString(16); };
+  function onChain(eth, c) { return eth.request({ method: "eth_chainId" }).then(function (cur) { return Number(cur) === c.id; }); }
+  // Put the wallet on chain c. Resolves true only when the wallet itself reports that chain.
+  function toChain(eth, c) {
+    return onChain(eth, c).then(function (there) {
+      if (there) return true;
+      return eth.request({ method: "wallet_switchEthereumChain", params: [{ chainId: hex(c.id) }] })
+        .catch(function (e) {
+          if (e && (e.code === 4001 || e.code === -32002)) throw e;        // refused, or already asking: say so
+          return eth.request({ method: "wallet_addEthereumChain", params: [{
+            chainId: hex(c.id), chainName: c.name, rpcUrls: [c.rpc],
+            nativeCurrency: { name: c.coin, symbol: c.coin, decimals: 18 }, blockExplorerUrls: [c.explorer]
+          }] });
+        })
+        .then(function () { return onChain(eth, c); });
+    });
+  }
+  function addOn(eth, c) {
+    return toChain(eth, c).then(function (there) {
+      if (!there) { var e = new Error("the wallet is not on " + c.name); e.code = "WRONG_CHAIN"; throw e; }
+      return eth.request({ method: "wallet_watchAsset", params: LUV_ASSET });
+    });
+  }
+  function refusal(e, c) {
+    var k = e && e.code;
+    return k === 4001 ? "cancelled" : k === -32002 ? "your wallet is waiting: open it" : k === 4100 ? "unlock your wallet, then press again"
+      : k === "WRONG_CHAIN" ? "switch your wallet to " + c.name + ", then press again"
+      : "the wallet said no" + (e && e.message ? ": " + String(e.message).slice(0, 60) : "");
+  }
+  // which: nothing or "ethereum" (as before), another chain's key, or "all" for every chain in turn.
+  window.LUVAddToWallet = function (say, which) {
     var eth = metamask();
     if (!eth) { var mobile = /Android|iPhone|iPad/i.test(navigator.userAgent); window.open(mobile ? "https://metamask.app.link/dapp/luv.pythai.net" + location.pathname : "https://metamask.io/download/", "_blank", "noopener"); say("no wallet found in this browser", false); return; }
-    say("open MetaMask…", null);
+    var list = which === "all" ? LUV_CHAINS : LUV_CHAINS.filter(function (c) { return c.key === (which || "ethereum"); });
+    if (!list.length) { say("unknown chain", false); return; }
+    say("open your wallet…", null);
+    var start = null; var done = []; var missed = [];
     eth.request({ method: "eth_requestAccounts" })
-      .then(function () { return eth.request({ method: "wallet_switchEthereumChain", params: [{ chainId: "0x1" }] }).catch(function (e) { if (e && (e.code === 4001 || e.code === -32002)) throw e; }); })
-      .then(function () { return eth.request({ method: "wallet_watchAsset", params: LUV_ASSET }); })
-      .then(function (r) { say(r ? "LUV is in MetaMask" : "not added", !!r); })
-      .catch(function (e) {
-        var c = e && e.code;
-        say(c === 4001 ? "cancelled" : c === -32002 ? "MetaMask is waiting: open it" : c === 4100 ? "unlock MetaMask, then press again" : "MetaMask said no" + (e && e.message ? ": " + String(e.message).slice(0, 60) : ""), false);
-      });
+      .then(function () { return eth.request({ method: "eth_chainId" }); })
+      .then(function (cur) {
+        start = Number(cur);
+        // one chain after another: a wallet answers one request at a time
+        return list.reduce(function (p, c) {
+          return p.then(function (go) {
+            if (!go) return false;
+            if (list.length > 1) say("LUV on " + c.name + ": confirm in your wallet…", null);
+            return addOn(eth, c).then(function (r) { (r ? done : missed).push(c.name); return true; })
+              .catch(function (e) {
+                if (list.length === 1) throw Object.assign(e || {}, { chain: c });
+                missed.push(c.name);
+                return !(e && e.code === -32002);          // the wallet is busy: stop asking
+              });
+          });
+        }, Promise.resolve(true));
+      })
+      .then(function () {
+        // after "all chains", put the wallet back where it was
+        var back = list.length > 1 && start ? LUV_CHAINS.filter(function (c) { return c.id === start; })[0] : null;
+        return back ? toChain(eth, back).catch(function () {}) : null;
+      })
+      .then(function () {
+        if (list.length === 1) say(done.length ? "LUV is in your wallet on " + list[0].name : "not added", !!done.length);
+        else say(done.length === list.length ? "LUV is in your wallet on all " + list.length + " chains"
+          : done.length ? "LUV added on " + done.join(", ") + ". Not on " + missed.join(", ") : "not added", done.length > 0);
+      })
+      .catch(function (e) { say(refusal(e, (e && e.chain) || list[0]), false); });
   };
+  // Under every "Add LUV to MetaMask" button: one small button per chain, and one for all of them.
+  function chainRow(say) {
+    var row = document.createElement("span"); row.className = "addluv-chains"; row.setAttribute("role", "group"); row.setAttribute("aria-label", "Add LUV to your wallet on a chain");
+    var lbl = document.createElement("span"); lbl.className = "addluv-lbl"; lbl.textContent = "add LUV on"; row.appendChild(lbl);
+    LUV_CHAINS.concat([{ key: "all", name: "All " + LUV_CHAINS.length + " chains" }]).forEach(function (c) {
+      var b = document.createElement("button"); b.type = "button"; b.className = "addluv-chain" + (c.key === "all" ? " all" : ""); b.textContent = c.name;
+      b.title = c.key === "all" ? "Adds LUV to your wallet on every chain, one after another. Your wallet asks you to confirm each." : "Adds LUV (0x2711…8254, 18 decimals) to your wallet on " + c.name + ".";
+      b.addEventListener("click", function () { window.LUVAddToWallet(say, c.key); });
+      row.appendChild(b);
+    });
+    return row;
+  }
+  window.LUVAddChainRow = chainRow;
   document.querySelectorAll(".addmm").forEach(function (b) {
     var label = b.textContent, t = null;
-    var say = function (text, ok) { b.textContent = text; if (ok === null) b.removeAttribute("data-done"); else b.setAttribute("data-done", ok ? "1" : "0"); clearTimeout(t); t = setTimeout(function () { b.textContent = label; b.removeAttribute("data-done"); }, ok === null ? 60000 : 4200); };
+    var say = function (text, ok) { b.textContent = text; if (ok === null) b.removeAttribute("data-done"); else b.setAttribute("data-done", ok ? "1" : "0"); clearTimeout(t); t = setTimeout(function () { b.textContent = label; b.removeAttribute("data-done"); }, ok === null ? 60000 : 7000); };
     b.addEventListener("click", function (ev) { ev.preventDefault(); window.LUVAddToWallet(say); });
+    b.insertAdjacentElement("afterend", chainRow(say));
   });
+  // the wallet page's own button (its press is wired in luv.dapp.js): the same row under it
+  var own = document.getElementById("addtoken2");
+  if (own) {
+    var ownLabel = own.textContent, ownT = null;
+    own.insertAdjacentElement("afterend", chainRow(function (text) { own.textContent = text; clearTimeout(ownT); ownT = setTimeout(function () { own.textContent = ownLabel; }, 7000); }));
+  }
 
   // 4. nav — mark the page you are on
   const here = location.pathname.split("/").pop() || "index.html";

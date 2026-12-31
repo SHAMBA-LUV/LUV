@@ -203,6 +203,13 @@ footer .mark{font-family:var(--serif);color:var(--ink-2);font-size:1.05rem;margi
 /* add LUV to MetaMask */
 .addmm{display:inline-flex;align-items:center;gap:8px;color:var(--ink);text-decoration:none;border:1px solid var(--seam);background:var(--raised);padding:12px 18px;border-radius:999px;font-size:.98rem;font-weight:600;cursor:pointer}
 .addmm img{width:20px;height:20px}
+/* LUV on every chain it is on: one small button each, and one for all of them */
+.addluv-chains{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0 0;width:100%}
+.addluv-lbl{font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-right:2px}
+.addluv-chain{min-height:36px;padding:6px 12px;border:1px solid var(--seam);border-radius:999px;background:transparent;color:var(--ink);font:inherit;font-size:.82rem;cursor:pointer}
+.addluv-chain:hover,.addluv-chain:focus-visible{border-color:#f6851b;color:#fff;outline:none}
+.addluv-chain.all{border-color:var(--gold-2);color:var(--gold-2);font-weight:600}
+@media (max-width:640px){.addluv-lbl{flex-basis:100%}.addluv-chain{min-height:44px}}
 .addmm:hover{border-color:#f6851b;color:#fff}
 .addmm[data-done="1"]{border-color:var(--verified);color:var(--verified)} .addmm[data-done="0"]{border-color:#ff7b9c;color:#ff7b9c}
 
