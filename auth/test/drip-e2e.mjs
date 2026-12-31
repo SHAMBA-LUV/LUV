@@ -90,6 +90,10 @@ async function main() {
   const fs = require('fs');
   await db.query(fs.readFileSync(new URL('../db/schema.sql', import.meta.url), 'utf8'));
   await db.query('TRUNCATE identities CASCADE');
+  // This test is about the 24-hour rule. LOYALTY (a week at a time after 3,000,000 dripped) has its own
+  // test, loyalty-db.mjs, so it is switched off here; other settings a previous run left are cleared.
+  await db.query('DELETE FROM reward_settings');
+  await db.query("INSERT INTO reward_settings (key, value, updated_by) VALUES ('loyalty_enabled', 'false', 'drip-e2e')");
 
   // the rate is an ON-CHAIN VARIABLE, so reset it to the published million before testing
   // (a previous run may have retuned it — that is the point of step 8)
