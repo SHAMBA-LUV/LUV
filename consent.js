@@ -22,7 +22,7 @@
 
   // Entering opens the wallet, where the drip has just started; walking away goes home.
   const home = () => { location.href = '/'; };
-  const wallet = () => { location.href = 'app.html'; };
+  const wallet = () => { location.href = 'dapp.html'; };
 
   $('enter').addEventListener('click', async () => {
     $('enter').disabled = true;

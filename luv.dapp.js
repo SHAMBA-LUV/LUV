@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 'use strict';
 /*
- * luv.app.js — the LUVwallet window (app.html).
+ * luv.dapp.js — the LUVwallet window (dapp.html).
  *
  * One frame, four states on <body>: opening → out | in, and "out" again when a session ends.
  * The LUVdrip is on top with ONE main action chosen from the server's state; balances sit under
- * it; Wallet, Share, Security and Trade are tabs. app.js (custody) and luvwallet.js (the wallet on
+ * it; Wallet, Share, Security and Trade are tabs. dapp.js (custody) and luvwallet.js (the wallet on
  * this machine) drive their own ids inside the Security and Wallet tabs.
  *
  * CSP is `script-src 'self'`; every request here is same-origin:
@@ -135,7 +135,7 @@
       text('mmmsg', 'Sign the message to prove the wallet is yours. It costs nothing.');
       const signature = await eth().request({ method: 'personal_sign', params: [message, address] });
       await post('/auth/wallet/verify', { address, signature, challengeToken });
-      location.href = 'app.html';
+      location.href = 'dapp.html';
     } catch (e) {
       text('mmmsg', String(e && e.code) === '4001' ? 'Cancelled. Nothing was sent.'
         : e && e.status === 429 ? 'Too many tries. Wait a few minutes, then try again.' : 'That didn’t go through. Try again.');
@@ -803,7 +803,7 @@
       $('ownerline').hidden = false; text('ownerline', 'Owner key address: ' + me.ownerAddress);
     }
     const pk = $('pkrow'); if (pk && (me.custody === 'platform' || me.custody === 'participant')) pk.hidden = false;
-    // links such as app.html#share open that tab
+    // links such as dapp.html#share open that tab
     const want = { '#share': 'tab-share', '#taskspanel': 'tab-share', '#security': 'tab-security', '#trade': 'tab-trade' }[location.hash];
     if (want) pick($(want));
     live = true;
@@ -819,7 +819,7 @@
   on('copyshort', 'click', () => copy('copyshortmsg', 'Copy'));
   on('logout', 'click', async () => {
     try { await post('/auth/logout'); } catch (e) { conn('bad', 'Sign-out failed'); return; }
-    location.href = 'app.html';
+    location.href = 'dapp.html';
   });
 
   // ── LUV wallet: Send / Receive (MetaMask-style) ─────────────────────────────
@@ -1201,7 +1201,7 @@
 
   // ?logout — clear the session from a link
   if (new URLSearchParams(location.search).get('logout') !== null) {
-    post('/auth/logout').finally(() => { location.href = 'app.html'; });
+    post('/auth/logout').finally(() => { location.href = 'dapp.html'; });
     return;
   }
   loadProviders();

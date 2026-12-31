@@ -4,7 +4,7 @@ The LUVwallet, the client-side wallet that runs in the holder's browser, is free
 the GNU General Public License, version 3 or (at your option) any later version. The full text is
 in LICENSE.GPLv3. These files carry the notice "SPDX-License-Identifier: GPL-3.0-or-later":
 
-    app.html  app.css  app.js  luv.app.js  luvwallet.js  substrate/luv-drip.js
+    dapp.html  dapp.css  dapp.js  luv.dapp.js  luvwallet.js  substrate/luv-drip.js
 
 Take it, own it, use it, share it.
 

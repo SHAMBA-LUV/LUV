@@ -1,4 +1,4 @@
-/* admin.css — the rewards admin page; the frame, tabs and buttons come from app.css */
+/* admin.css — the rewards admin page; the frame, tabs and buttons come from dapp.css */
 .adminwrap{max-width:1080px}
 .note-bar{padding:12px 24px;background:var(--ground);border-bottom:1px solid var(--seam);color:var(--ink-2);max-width:none;font-size:.95rem}
 .note-bar.good{color:var(--verified)} .note-bar.bad{color:var(--warn)}

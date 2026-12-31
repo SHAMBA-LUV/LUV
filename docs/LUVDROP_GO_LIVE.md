@@ -156,7 +156,7 @@ To run a partner campaign in another token: `addAsset(PARTNER)` → transfer the
 - `getAction("return")` → (LUV, **1e24**, 1, 86400, false, true); `signer()` → `0xD7c3…43Ff`;
   `maxRewardPerTx()` and `redeemBudgetRemaining()` non-zero; LUV `balanceOf(<dist>)` ≥ funding.
 - `node src/actions/dripctl.js status` → participants, windows armed, accumulated, redeemed.
-- Sign in fresh on https://luv.pythai.net/app.html → consent → the wallet shows the LUVdrip meter
+- Sign in fresh on https://luv.pythai.net/dapp.html → consent → the wallet shows the LUVdrip meter
   filling and a countdown to the completion of today's million.
 - Redeem end-to-end **both ways**: switch off *Pay redeem gas* on the admin page and press REDEEM from a wallet holding ETH, and
   run `node src/actions/dripctl.js sponsor <identity>` for the sponsored path. Watch the

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// app.theme.js — the LUV theme the participant chose, applied before the page paints. Kept on this device.
+// dapp.theme.js — the LUV theme the participant chose, applied before the page paints. Kept on this device.
 "use strict";
 (function () {
   var KEY = "luv.theme.v1", NAMES = ["luv", "heart", "vault", "midnight"];

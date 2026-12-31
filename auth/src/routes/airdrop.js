@@ -145,7 +145,7 @@ router.post('/actions/submit', writeLimiter, requireAuth, async (req, res) => {
 // ── The daily LUVdrop — DEPRECATED SHAPE, kept for cached frontends ────────────────────
 // There is no longer a daily lump to "claim": the million DRIPS across the whole 24 hours a
 // login arms (GET /drip is the live meter). This maps the drip onto the old field names so a
-// stale luv.app.js keeps working: `reward` = the day's million, `nextAt` = when this window's
+// stale luv.dapp.js keeps working: `reward` = the day's million, `nextAt` = when this window's
 // million completes, `accrued` = the accumulated tally.
 router.get('/drop', requireAuth, async (req, res) => {
   res.set('Cache-Control', 'no-store');

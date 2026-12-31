@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* app.css — the LUVwallet window, on the site's tokens (site.css loads first) */
+/* dapp.css — the LUVwallet window, on the site's tokens (site.css loads first) */
 :root{--edge:#4a3767;--edge-2:#6b5390;--frame:#c9a253;--on-gold:#241800}
 [hidden]{display:none!important}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// app.js — the LUVwallet card extras on top of luv.app.js: the QR, the card link, the custody handoff.
+// dapp.js — the LUVwallet card extras on top of luv.dapp.js: the QR, the card link, the custody handoff.
 "use strict";
 (function () {
   var $ = function (id) { return document.getElementById(id); };

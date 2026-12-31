@@ -1,6 +1,6 @@
 # Chains a REDEEM can land on: the registry
 
-**Home:** https://luv.pythai.net · the wallet: https://luv.pythai.net/app.html
+**Home:** https://luv.pythai.net · the wallet: https://luv.pythai.net/dapp.html
 
 COLLECTED is a number in the ledger and belongs to no chain. Only the last step, the redeem
 transaction, happens on one. `auth/src/chains.js` is the single place that says which chains

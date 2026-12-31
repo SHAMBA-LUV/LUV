@@ -122,7 +122,7 @@ In `auth/src/auth/strategies.js` copy the GitHub block: require the provider str
 `{ provider, providerUserId, email }`. In `auth/src/routes/auth.js` add
 `wireProvider('<provider>', [scopes])` under the ENABLED check, and extend
 `enabledProviders()` in `config.js`. The frontend needs nothing — buttons render from
-`/auth/providers` (labels in `luv.app.js` `PROVIDER_LABEL`).
+`/auth/providers` (labels in `luv.dapp.js` `PROVIDER_LABEL`).
 
 ---
 

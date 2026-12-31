@@ -575,7 +575,7 @@
   // Nobody is offered a login. A wallet is recognised by what it is: the server reads the owner of
   // the rewards contract from the chain and answers only that wallet with a message to sign. Every
   // other wallet, and a browser with no wallet, is taken to its own LUVwallet.
-  const HOME = 'app.html';
+  const HOME = 'dapp.html';
   let leaving = null;
   function away(text) {
     $('signin').hidden = true; $('signinmsg').textContent = text + ' Opening your LUVwallet…';
