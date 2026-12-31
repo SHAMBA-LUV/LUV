@@ -222,3 +222,8 @@ ALTER TABLE drip_state ADD COLUMN IF NOT EXISTS share_only BOOLEAN NOT NULL DEFA
 -- From then on its LUV may only return to the tally after the deadline, never before: releasing
 -- it early would let the same tally be redeemed twice.
 ALTER TABLE drip_redemptions ADD COLUMN IF NOT EXISTS shared BOOLEAN NOT NULL DEFAULT false;
+
+-- The chain a redemption voucher was signed for. A voucher is bound to one chain by its signature
+-- (the EIP-712 domain carries the chain id), and it is settled against that chain only.
+-- Every voucher written before this column existed was for Ethereum.
+ALTER TABLE drip_redemptions ADD COLUMN IF NOT EXISTS chain_id BIGINT NOT NULL DEFAULT 1;

@@ -177,6 +177,7 @@ router.get('/drop', requireAuth, async (req, res) => {
 // so it keeps flowing with the tab closed — until that million is complete; the next million
 // starts on the next login. The tally accumulates until it is delivered on-chain.
 const drip = require('../actions/drip');
+const chains = require('../chains');
 
 // Signed in: my meter. Settles on read, so the figure is always current.
 router.get('/drip', requireAuth, async (req, res) => {
@@ -210,6 +211,47 @@ router.post('/drip/collect', writeLimiter, requireAuth, async (req, res) => {
   }
 });
 
+// The chain a redeem is asked to land on: a registry key such as "ethereum" or "injective".
+// Nothing given ⇒ the home chain. Anything that is not a plain key is passed as a name no chain
+// has, so it is refused rather than defaulted.
+function chainChoice(req) {
+  const v = (req.body && req.body.chain) || (req.query && req.query.chain);
+  if (v == null || v === '') return undefined;
+  return /^[a-z0-9]{1,24}$/.test(String(v)) ? String(v) : 'invalid';
+}
+
+// What one redeem costs on a chain other than the home chain, in that chain's coin and in USD.
+const _chainGas = new Map();
+async function chainGas(c) {
+  const had = _chainGas.get(c.key);
+  if (had && Date.now() - had.t < 15000) return had.data;
+  const p = drip.providerFor(c);
+  const fee = await p.getFeeData();
+  const gasPrice = fee.maxFeePerGas || fee.gasPrice || 0n;
+  const redeemFeeWei = gasPrice * REDEEM_GAS;
+  const redeemFeeCoin = ethers.formatEther(redeemFeeWei);
+  let coinUsd = null;
+  try {
+    const ac = new AbortController(); const timer = setTimeout(() => ac.abort(), 4000);
+    const out = await (await fetch(`https://coins.llama.fi/prices/current/${c.priceId}`, { signal: ac.signal })).json();
+    clearTimeout(timer);
+    const px = out && out.coins && out.coins[c.priceId] && Number(out.coins[c.priceId].price);
+    if (px > 0) coinUsd = px;
+  } catch (e) { /* no price: the fee is still given in the chain's coin */ }
+  let sponsorActive = false;
+  try { sponsorActive = (await drip.sponsorBlock(await settings.load(), null, c)) === null; } catch (e) { sponsorActive = false; }
+  const data = {
+    chain: c.key, chainId: c.chainId, gasCoin: c.gasCoin,
+    gasPriceWei: gasPrice.toString(), gwei: Math.round((Number(gasPrice) / 1e9) * 1000) / 1000,
+    redeemGas: Number(REDEEM_GAS), redeemFeeWei: redeemFeeWei.toString(),
+    redeemFeeCoin, redeemFeeEth: redeemFeeCoin, coinUsd,
+    redeemFeeUsd: coinUsd != null ? Number(redeemFeeCoin) * coinUsd : null,
+    sponsorActive,
+  };
+  _chainGas.set(c.key, { t: Date.now(), data });
+  return data;
+}
+
 // Signed in: SELF-PAID REDEEM — get the signed transaction and send it YOURSELF.
 // Returns { to, data, chainId, voucher }: the participant's own wallet submits
 // IncentiveDistributor.redeemWithSignature() and spends their own ETH on the gas (their
@@ -217,7 +259,7 @@ router.post('/drip/collect', writeLimiter, requireAuth, async (req, res) => {
 // returns to it untouched if the voucher expires unsent — nothing is ever lost by waiting.
 router.post('/drip/voucher', writeLimiter, requireAuth, async (req, res) => {
   try {
-    const result = await drip.issueVoucher(req.identity.identityKey, { payer: 'self' });
+    const result = await drip.issueVoucher(req.identity.identityKey, { payer: 'self', chain: chainChoice(req) });
     if (result.error) {
       const code = ['redeem_not_open', 'unfunded', 'budget_spent'].includes(result.error) ? 503 : 400;
       return res.status(code).json(result);
@@ -235,7 +277,7 @@ router.post('/drip/voucher', writeLimiter, requireAuth, async (req, res) => {
 // relayer's tank; any guard failing returns 503 and the dashboard falls back to self-paid.
 router.post('/redeem', writeLimiter, requireAuth, async (req, res) => {
   try {
-    const result = await drip.sponsorOne(req.identity.identityKey);
+    const result = await drip.sponsorOne(req.identity.identityKey, { chain: chainChoice(req) });
     if (result.error) {
       const code = ['gas_too_high', 'relayer_empty', 'sponsor_off', 'no_relayer', 'redeem_not_open', 'unfunded', 'budget_spent'].includes(result.error) ? 503
         : result.error === 'redeem_pending' ? 202
@@ -444,6 +486,14 @@ const CHAINLINK_ETH_USD = '0x5f4eC3Df9cbd43714FE2740f5E3616155c5b8419'; // mainn
 let _gasCache = { t: 0, data: null };
 router.get('/gas', async (req, res) => {
   const now = Date.now();
+  const choice = chainChoice(req);
+  if (choice) {
+    const c = chains.redeemChain(choice);
+    if (!c) return res.status(404).json({ error: 'chain_not_open' });
+    if (!c.home) {
+      try { return res.json(await chainGas(c)); } catch (e) { return res.status(500).json({ error: 'gas_unavailable' }); }
+    }
+  }
   if (_gasCache.data && now - _gasCache.t < 15000) return res.json(_gasCache.data);
   try {
     const p = provider();
@@ -475,6 +525,7 @@ router.get('/gas', async (req, res) => {
     const set = await settings.load();
     const sponsorActive = (await drip.sponsorBlock(set)) === null;
     const payload = {
+      chain: chains.home().key, chainId: chains.home().chainId, gasCoin: chains.home().gasCoin,
       gasPriceWei: gasPrice.toString(),
       gwei: Math.round(gwei * 1000) / 1000,
       claimGas: Number(CLAIM_GAS),

@@ -287,7 +287,9 @@
 
   // ── the LUVdrip ────────────────────────────────────────────────────────────
   let meter = null;
-  let drip = null; let gas = null; let market = null;
+  let drip = null; let homeGas = null; let market = null;
+  let redeemKey = null;          // the chain chosen for a redeem; null is the home chain
+  const gasBy = {};              // gas on a chosen chain other than home, by chain key
   let busy = false;
 
   const REDEEM_WHY = {
@@ -301,6 +303,8 @@
     drip_paused: 'The LUVdrip is paused. Your balance is saved.',
     nothing_to_redeem: 'There isn’t enough to redeem yet.',
     no_drip: 'Sign in with Google or GitHub to start the drip.',
+    chain_not_open: 'Redeeming on that chain is not open yet. Choose another chain.',
+    redeem_live_elsewhere: 'A redeem for this LUV is already waiting on another chain. Send it there, or wait for it to expire: the LUV then returns to COLLECTED.',
     redeem_not_open: REDEEM_WHY.not_open, unfunded: REDEEM_WHY.unfunded, budget_spent: REDEEM_WHY.budget_spent,
     gas_too_high: 'Network fees are high right now, so we’re not sending. Try again later.',
     relayer_empty: 'Redeeming with the gas paid for you is paused while we top it up. Try again later.',
@@ -346,8 +350,16 @@
     const panel = $('droppanel');
     const accrued = big(d.accrued); const dripping = d.eligible && d.drips !== false;
     const collectable = big(d.collectable);
-    const ready = d.redeemState === 'ready';                               // enough for the project to pay the gas
-    const selfReady = (d.selfRedeemState || d.redeemState) === 'ready';     // paying your own gas: any time, from one LUV
+    // The chain this redeem would land on: the one chosen below, when it is open; else the home chain.
+    const chainList = d.redeemChains || [];
+    const homeChain = chainList.find((c) => c.home) || d.redeemChain || { key: 'ethereum', name: 'Ethereum', gasCoin: 'ETH', chainId: 1, home: true, market: true };
+    const picked = chainList.find((c) => c.key === redeemKey && c.enabled && !c.home) || null;
+    const rc = picked || homeChain;
+    const onChain = picked ? (d.redeemOn || []).find((o) => o.key === picked.key) || {} : null;
+    const gas = picked ? (gasBy[picked.key] || null) : homeGas;     // this chain's gas, in its own coin
+    const redeemState = picked ? (onChain.state || 'unknown') : d.redeemState;
+    const ready = redeemState === 'ready';                                  // enough for the project to pay the gas
+    const selfReady = (picked ? onChain.selfState : (d.selfRedeemState || d.redeemState)) === 'ready';   // paying your own gas: any time, from one LUV
     const free = !!(gas && gas.sponsorActive);
     const canPay = !!eth();
 
@@ -385,7 +397,6 @@
     // REDEEM is possible at any time, and not recommended until the LUV received is worth far more than
     // the gas of the transaction. Both sides are measured here; "far more" is ten times.
     const FAR = 10;
-    const rc = d.redeemChain || { name: 'Ethereum', gasCoin: 'ETH' };   // the chain a redeem lands on, from the registry
     const worthUsd = market && market.oneTrillionUsd != null ? Number(accrued / WEI) / 1e12 * market.oneTrillionUsd : null;
     const gasUsd = gas && gas.redeemFeeUsd != null ? Number(gas.redeemFeeUsd) : null;
     const advised = worthUsd === null || gasUsd === null ? null : worthUsd >= gasUsd * FAR;
@@ -396,13 +407,16 @@
     const dollars = (v) => (v >= 1 ? '$' + v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : v > 0 ? '$' + v.toFixed(Math.min(18, 2 - Math.floor(Math.log10(v)))) : '$0');
     text('redeemadvice', 'REDEEM is free of the LUV transfer fee: every LUV you redeem arrives. It still needs the gas of the chain it is redeemed on, which is ' + rc.gasCoin + ' on ' + rc.name + '. So REDEEM is possible at any time, and not recommended until the LUV you receive is worth far more than that gas.'
       + (advised === null ? '' : ' Now: COLLECTED is worth about ' + dollars(worthUsd) + ' and the ' + rc.name + ' gas is about ' + dollars(gasUsd) + (selfPays || !free ? '' : ', paid for you this time')
-        + (advised ? '. It is worth it now.' : '. Not yet: keep collecting.' + suitable)));
+        + (advised ? '. It is worth it now.' : '. Not yet: keep collecting.' + suitable))
+      + (picked ? ' On ' + rc.name + ' the LUV lands at your key address' + (onChain.recipient ? ' ' + onChain.recipient : '') + ', and this page shows Ethereum balances only.'
+        + (rc.market ? '' : ' There is no market for LUV on ' + rc.name + ' yet, so it cannot be traded there today.') : ''));
+    paintChains(chainList, rc);
     const adv = $('redeemadvice'); if (adv) adv.dataset.advised = advised === null ? '' : advised ? 'yes' : 'no';
     let reason = '';
-    if (selfReady && !redeem) reason = 'To redeem now you pay the gas yourself: open this page in a browser with an Ethereum wallet.' + (d.redeemState === 'below_minimum' ? ' We pay the gas from ' + luv(d.minRedeemWei) + ' LUV.' : '');
-    else if (selfPays) reason = 'You pay the Ethereum gas' + (gas && gas.redeemFeeEth ? ', about ' + Number(gas.redeemFeeEth).toFixed(6) + ' ETH' + (gas.redeemFeeUsd != null ? ' ($' + gas.redeemFeeUsd.toFixed(2) + ')' : '') : '') + '.';
-    else if (d.redeemState === 'below_minimum' && !selfReady) reason = 'You can redeem to your wallet from one LUV.';
-    else reason = REDEEM_WHY[d.redeemState] || '';
+    if (selfReady && !redeem) reason = 'To redeem now you pay the gas yourself: open this page in a browser with an Ethereum wallet.' + (redeemState === 'below_minimum' ? ' We pay the gas from ' + luv(d.minRedeemWei) + ' LUV.' : '');
+    else if (selfPays) reason = 'You pay the ' + rc.name + ' gas' + (gas && gas.redeemFeeEth ? ', about ' + Number(gas.redeemFeeEth).toFixed(6) + ' ' + rc.gasCoin + (gas.redeemFeeUsd != null ? ' ($' + gas.redeemFeeUsd.toFixed(2) + ')' : '') : '') + '.';
+    else if (redeemState === 'below_minimum' && !selfReady) reason = 'You can redeem to your wallet from one LUV.';
+    else reason = REDEEM_WHY[redeemState] || '';
 
     // Collecting comes first when the day is complete (nothing drips until it is pressed).
     const canCollect = dripping && !d.paused && !d.seasonOver;
@@ -497,10 +511,12 @@
   on('dripdepth', 'toggle', paintMeasure);
 
   function say(t, good) { const m = $('redeemmsg'); if (m) { m.className = 'taskmsg' + (good ? ' ok' : ''); m.textContent = t; } }
-  function sayTx(t, hash) {
+  function sayTx(t, hash, c) {
     say(t + ' ', true);
     if (!hash) return;
-    const a = make('a', '', 'View the transaction'); a.href = cfg.explorer + '/tx/' + hash; a.target = '_blank'; a.rel = 'noopener';
+    const base = c ? c.explorer : cfg.explorer;
+    if (!base) { $('redeemmsg').append(make('span', 'mono', 'Transaction ' + hash)); return; }
+    const a = make('a', '', 'View the transaction'); a.href = base + '/tx/' + hash; a.target = '_blank'; a.rel = 'noopener';
     $('redeemmsg').append(a);
   }
   /** Run one action at a time; the buttons come back whatever happens. */
@@ -524,21 +540,77 @@
       if (r.loyaltyAwarded) express('x-share');
     });
   }
+  // ── the chain a redeem lands on ────────────────────────────────────────────
+  // The registry (GET /airdrop/drip → redeemChains) says which chains exist and which are open.
+  // An open one can be chosen; a closed one is shown, and cannot be pressed.
+  function chosenChain() {
+    const list = (drip && drip.redeemChains) || [];
+    return list.find((c) => c.key === redeemKey && c.enabled && !c.home) || null;
+  }
+  function chooseChain(c) {
+    redeemKey = c.home ? null : c.key;
+    paintDrip();
+    if (redeemKey && !gasBy[redeemKey]) j('/airdrop/gas?chain=' + redeemKey).then((g) => { gasBy[c.key] = g; paintDrip(); }).catch(() => {});
+  }
+  function paintChains(list, current) {
+    const box = $('redeemchains'); if (!box) return;
+    const sig = list.map((c) => c.key + (c.enabled ? 1 : 0)).join() + '|' + current.key;
+    if (box.dataset.sig === sig) return;
+    box.dataset.sig = sig; box.textContent = '';
+    box.hidden = list.length < 2;
+    if (box.hidden) return;
+    box.append(make('span', 'rc-label', 'Redeem on'));
+    list.forEach((c) => {
+      const b = make('button', 'rc-chain', c.name);
+      b.type = 'button'; b.disabled = !c.enabled;
+      b.setAttribute('aria-pressed', c.key === current.key ? 'true' : 'false');
+      b.append(make('small', '', c.enabled ? 'gas in ' + c.gasCoin : 'not open yet'));
+      b.title = c.enabled ? 'Redeem on ' + c.name + '. Gas is paid in ' + c.gasCoin + '.' : 'Redeem on ' + c.name + ' is not open yet.';
+      if (c.enabled) b.addEventListener('click', () => chooseChain(c));
+      box.append(b);
+    });
+  }
+  // Put the wallet on the chosen chain: switch to it, and offer it to the wallet when it is not known there.
+  async function ensureChainFor(c) {
+    if (!eth()) return false;
+    const want = '0x' + Number(c.chainId).toString(16);
+    const on = async () => String(await eth().request({ method: 'eth_chainId' })).toLowerCase() === want;
+    try {
+      if (await on()) return true;
+      await eth().request({ method: 'wallet_switchEthereumChain', params: [{ chainId: want }] });
+      return on();
+    } catch (e) {
+      if (!(e && (e.code === 4902 || /unrecognized|not been added|unknown chain/i.test(String(e.message)))) || !c.walletRpc) return false;
+      try {
+        await eth().request({ method: 'wallet_addEthereumChain', params: [{
+          chainId: want, chainName: c.name, rpcUrls: [c.walletRpc],
+          nativeCurrency: { name: c.gasCoin, symbol: c.gasCoin, decimals: 18 },
+          blockExplorerUrls: c.explorer ? [c.explorer] : [],
+        }] });
+        return on();
+      } catch (e2) { return false; }
+    }
+  }
   function redeemFree() {
     return act('Sending your LUV. This can take a minute…', async () => {
-      const r = await post('/airdrop/redeem');
+      const c = chosenChain();
+      const r = await post('/airdrop/redeem', c ? { chain: c.key } : {});
       if (r.error) { say(why(r)); return; } // sent, not confirmed yet
-      sayTx(luv(r.redeemed) + ' LUV is in your wallet.', r.txHash);
+      sayTx(luv(r.redeemed) + (c ? ' LUV is at ' + (r.recipient || 'your key address') + ' on ' + c.name + '.' : ' LUV is in your wallet.'), r.txHash, c);
     });
   }
   function redeemSelf() {
     return act('Open your Ethereum wallet to confirm…', async () => {
+      const c = chosenChain();
       const [from] = await eth().request({ method: 'eth_requestAccounts' });
-      if (!(await ensureChain())) { say('Switch your wallet to Ethereum mainnet, then try again.'); return; }
-      const v = await post('/airdrop/drip/voucher');
-      say('Confirm in your wallet. You pay the gas in ETH; the LUV goes to your LUVwallet.');
+      if (!(c ? await ensureChainFor(c) : await ensureChain())) { say('Switch your wallet to ' + (c ? c.name : 'Ethereum mainnet') + ', then try again.'); return; }
+      const v = await post('/airdrop/drip/voucher', c ? { chain: c.key } : {});
+      // the voucher is signed for one chain: never send it from a wallet that is on another
+      const cur = await eth().request({ method: 'eth_chainId' });
+      if (Number(cur) !== Number(v.chainId)) { say('Your wallet is on another network. Switch to ' + (c ? c.name : 'Ethereum mainnet') + ' and press Redeem again.'); return; }
+      say('Confirm in your wallet. You pay the gas in ' + (c ? c.gasCoin : 'ETH') + '; the LUV goes to ' + (c ? v.voucher.recipient + ' on ' + c.name : 'your LUVwallet') + '.');
       const hash = await eth().request({ method: 'eth_sendTransaction', params: [{ from, to: v.to, data: v.data }] });
-      sayTx(luv(v.amount) + ' LUV is on its way to your wallet.', hash);
+      sayTx(luv(v.amount) + ' LUV is on its way' + (c ? ' on ' + c.name : ' to your wallet') + '.', hash, c);
     });
   }
 
@@ -572,7 +644,8 @@
     paintDrip();
     const [g, m, s, hy] = await Promise.allSettled([j('/airdrop/gas'), j('/market.json'), j('/airdrop/status'), history ? Promise.resolve({ points: history }) : j('/market-history.json')]);
     if (hy.status === 'fulfilled' && Array.isArray(hy.value.points)) history = hy.value.points;
-    gas = g.status === 'fulfilled' ? g.value : null;
+    homeGas = g.status === 'fulfilled' ? g.value : null;
+    if (redeemKey) { try { gasBy[redeemKey] = await j('/airdrop/gas?chain=' + redeemKey); } catch (e) { delete gasBy[redeemKey]; } }
     if (m.status === 'fulfilled') market = m.value;
     if (s.status === 'fulfilled' && s.value.luvBalance !== null) serverHeld = big(s.value.luvBalance);
     await readChain();

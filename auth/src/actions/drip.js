@@ -82,17 +82,28 @@ function refusal(err) {
 
 // The chain a redeem lands on comes from the registry (src/chains.js). One is open today: Ethereum.
 // `rail()` is that chain; `railAddress()` is its distributor, or '' while the chain is closed.
+// A function that takes a chain `c` works on that chain; with none it works on the home chain.
 const rail = () => chains.redeemChain();
-const railAddress = () => { const c = rail(); return c && c.enabled ? c.distributor : ''; };
-let _provider = null;
-function provider() {
-  if (!_provider) _provider = new ethers.JsonRpcProvider(rail().rpcUrl, rail().chainId);
-  return _provider;
+const addressOn = (c) => (c && c.enabled ? c.distributor : '');
+const railAddress = () => addressOn(rail());
+const _providers = new Map();
+function providerFor(c) {
+  const ch = c || rail();
+  if (!_providers.has(ch.key)) _providers.set(ch.key, new ethers.JsonRpcProvider(ch.rpcUrl, ch.chainId));
+  return _providers.get(ch.key);
 }
-function distributor(runner) {
-  if (!railAddress()) return null;
-  return new ethers.Contract(railAddress(), DIST_ABI, runner || provider());
+function provider() { return providerFor(rail()); }
+function distributorOn(c, runner) {
+  const ch = c || rail();
+  if (!addressOn(ch)) return null;
+  return new ethers.Contract(addressOn(ch), DIST_ABI, runner || providerFor(ch));
 }
+function distributor(runner) { return distributorOn(rail(), runner); }
+/**
+ * The asset a redeem pays on chain `c`. On the home chain the distributor names it (setDrip);
+ * elsewhere it is LUV at the address the registry holds for that chain.
+ */
+async function tokenOn(c) { return !c || c.home ? dripToken() : c.token; }
 
 // ── the rate: an on-chain variable, read live ────────────────────────────────
 //
@@ -139,31 +150,34 @@ function isSocial(identityKey) { return !identityKey.startsWith('metamask:'); }
  * no redeemDigest, so no voucher it issued could ever be signed or submitted. Cached with the
  * rate read: while this is false the drip still ACCRUES for everyone — only delivery waits.
  */
-let _rail = { at: 0, ok: null };
-async function railPresent() {
-  if (_rail.ok !== null && Date.now() - _rail.at < 60_000) return _rail.ok;
-  const d = distributor();
-  if (!d) { _rail = { at: Date.now(), ok: false }; return false; }
-  try {
-    await d.getFunction('redeemDigest')(
-      '0x0000000000000000000000000000000000000001', config.luvTokenAddress, 1n, ethers.ZeroHash, 1n
-    );
-    _rail = { at: Date.now(), ok: true };
-  } catch (e) {
-    _rail = { at: Date.now(), ok: false };
+const _rails = new Map();   // chain key → { at, ok }
+async function railPresent(c) {
+  const ch = c || rail();
+  const had = _rails.get(ch.key);
+  if (had && Date.now() - had.at < 60_000) return had.ok;
+  const d = distributorOn(ch);
+  let ok = false;
+  if (d) {
+    try {
+      await d.getFunction('redeemDigest')('0x0000000000000000000000000000000000000001', ch.token, 1n, ethers.ZeroHash, 1n);
+      ok = true;
+    } catch (e) { ok = false; }
   }
-  return _rail.ok;
+  _rails.set(ch.key, { at: Date.now(), ok });
+  return ok;
 }
 
 /** What the distributor can pay right now. Cached 20s; `known: false` when the chain can't be read. */
-let _pay = { at: 0, v: null };
-async function payState() {
-  if (_pay.v && Date.now() - _pay.at < 20_000) return _pay.v;
-  let v = { present: await railPresent(), known: false };
+const _pays = new Map();    // chain key → { at, v }
+async function payState(c) {
+  const ch = c || rail();
+  const had = _pays.get(ch.key);
+  if (had && Date.now() - had.at < 20_000) return had.v;
+  let v = { present: await railPresent(ch), known: false };
   if (v.present) {
     try {
-      const d = distributor();
-      const token = await dripToken();
+      const d = distributorOn(ch);
+      const token = await tokenOn(ch);
       const [paused, signer, balance, maxPerTx, budgetLeft, ours] = await Promise.all([
         d.getFunction('paused')(), d.getFunction('signer')(), d.getFunction('tokenBalance')(token),
         d.getFunction('maxRewardPerTx')(), d.getFunction('redeemBudgetRemaining')(), getVoucherSigner(),
@@ -174,7 +188,7 @@ async function payState() {
       };
     } catch (e) { /* chain unreadable: known stays false */ }
   }
-  _pay = { at: Date.now(), v };
+  _pays.set(ch.key, { at: Date.now(), v });
   return v;
 }
 
@@ -194,17 +208,18 @@ function redeemStateOf(accruedWei, pay, minWei) {
 }
 
 /** Can the project pay the gas now? Returns null when it can, else the reason. */
-async function sponsorBlock(s, relayer) {
+async function sponsorBlock(s, relayer, c) {
   if (!s.sponsor_enabled) return { error: 'sponsor_off' };
   if (!config.relayerPrivateKey) return { error: 'no_relayer' };
-  const fee = await provider().getFeeData();
+  const p = providerFor(c || rail());
+  const fee = await p.getFeeData();
   const gp = fee.maxFeePerGas || fee.gasPrice || 0n;
   const gwei = Number(gp) / 1e9;
   if (gwei > s.sponsor_max_gwei) {
     return { error: 'gas_too_high', gwei: Math.round(gwei * 1000) / 1000, ceiling: s.sponsor_max_gwei };
   }
   const address = (relayer || new ethers.Wallet(config.relayerPrivateKey)).address;
-  if ((await provider().getBalance(address)) < gp * 200000n) return { error: 'relayer_empty' };
+  if ((await p.getBalance(address)) < gp * 200000n) return { error: 'relayer_empty' };
   return null;
 }
 
@@ -566,6 +581,15 @@ async function status(identityKey) {
   const nextWei = await dailyWei();
   const perDay = s.windowMs > 0 ? (s.capWei * DAY_MS) / BigInt(s.windowMs) : s.capWei;
   const need = loyaltyNeedWei(nextWei, set);
+  const redeemOn = [];
+  for (const c of chains.enabled()) {
+    const cp = c.home ? pay : await payState(c);
+    redeemOn.push({
+      key: c.key, chainId: c.chainId, home: c.home,
+      state: redeemStateOf(s.bankedWei, cp, minRedeem), selfState: redeemStateOf(s.bankedWei, cp, MIN_COLLECT_WEI),
+      recipient: await walletFor(identityKey, null, c),
+    });
+  }
   return {
     eligible: true,
     social: isSocial(identityKey),
@@ -577,6 +601,8 @@ async function status(identityKey) {
     // where a redeem lands (one chain is open today), and every chain the registry knows
     redeemChain: (({ key, name, chainId, gasCoin, explorer }) => ({ key, name, chainId, gasCoin, explorer }))(rail()),
     redeemChains: chains.publicList(),
+    // each open chain: can this balance be redeemed there now, and at which address it would land
+    redeemOn,
     // the figure for THIS window is the cap it was armed with; a mid-window retune never
     // rewrites a day already flowing (`nextDailyWei` is what the next login will arm)
     // `dailyWei` is one day's share of it (a loyal window holds a week), `capWei` the whole window
@@ -646,11 +672,18 @@ function newRedemptionId(identityKey) {
 }
 
 /** The participant's wallet: the smart account when the AA rail is on, else the EOA. */
-async function walletFor(identityKey, client) {
+/**
+ * Away from the home chain it is ALWAYS the key address: the smart account is counterfactual, and
+ * the factory that would create it exists on the home chain only, so LUV sent to that address on
+ * another chain could not be moved. A key address is the same on every chain.
+ */
+async function walletFor(identityKey, client, c) {
   const q = client || db;
   const w = await q.query('SELECT address, smart_account FROM wallets WHERE identity_key = $1', [identityKey]);
   const row = w.rows[0] || {};
-  if (row.smart_account || row.address) return row.smart_account || row.address;
+  if (c && !c.home) {
+    if (row.address) return row.address;
+  } else if (row.smart_account || row.address) return row.smart_account || row.address;
   if (identityKey.startsWith('metamask:')) return ethers.getAddress(identityKey.split(':')[1]);
   return null;
 }
@@ -659,7 +692,7 @@ async function walletFor(identityKey, client) {
 async function liveVoucher(identityKey) {
   const now = Math.floor(Date.now() / 1000);
   const r = await db.query(
-    `SELECT redemption_id, wallet, token, amount_wei::text, deadline, payer, tx_hash, status
+    `SELECT redemption_id, wallet, token, amount_wei::text, deadline, payer, tx_hash, status, chain_id
        FROM drip_redemptions
       WHERE identity_key = $1 AND status = 'pending' AND deadline > $2
       ORDER BY id DESC LIMIT 1`,
@@ -669,12 +702,12 @@ async function liveVoucher(identityKey) {
   const v = r.rows[0];
   return {
     redemptionId: v.redemption_id, recipient: v.wallet, token: v.token,
-    amount: v.amount_wei, deadline: Number(v.deadline), payer: v.payer,
+    amount: v.amount_wei, deadline: Number(v.deadline), payer: v.payer, chainId: Number(v.chain_id),
   };
 }
 
-async function signVoucher(v) {
-  const d = distributor();
+async function signVoucher(v, c) {
+  const d = distributorOn(c || rail());
   const digest = await d.getFunction('redeemDigest')(v.recipient, v.token, BigInt(v.amount), v.redemptionId, BigInt(v.deadline));
   const wallet = await getVoucherSigner();
   return wallet.signingKey.sign(digest).serialized;
@@ -702,12 +735,15 @@ function encodeRedeem(v, signature) {
 async function issueVoucher(identityKey, options) {
   const opts = options || {};
   const payer = opts.payer === 'sponsor' ? 'sponsor' : 'self';
-  if (!railAddress()) return { error: 'redeem_not_open' };
+  // The chain the LUV lands on. No choice ⇒ the home chain. A closed or unknown choice is refused.
+  const c = chains.redeemChain(opts.chain);
+  if (!c) return { error: 'chain_not_open' };
+  if (!addressOn(c)) return { error: 'redeem_not_open' };
 
   // Is the REDEEM rail actually there? A distributor deployed before the drip carries no
   // redeemDigest, so a voucher could never be signed — say so BEFORE holding anyone's LUV.
   // The drip keeps accruing meanwhile; only delivery waits on the deployment.
-  if (!(await railPresent())) return { error: 'redeem_not_open' };
+  if (!(await railPresent(c))) return { error: 'redeem_not_open' };
 
   // ONE DRIP PER WALLET, enforced where it matters most: nothing is signed for a wallet that
   // is already earning under another identity. Checked before any hold is taken.
@@ -717,8 +753,14 @@ async function issueVoucher(identityKey, options) {
   // Re-offer a live voucher rather than stranding its LUV in a second one.
   const existing = await liveVoucher(identityKey);
   if (existing) {
+    // A voucher is bound to one chain by its signature. While one is live, the LUV it holds cannot
+    // be offered on another chain: it is sent there, or it expires and returns to the balance.
+    if (existing.chainId !== c.chainId) {
+      const on = chains.get(existing.chainId);
+      return { error: 'redeem_live_elsewhere', chainId: existing.chainId, chain: on ? on.name : String(existing.chainId), deadline: existing.deadline };
+    }
     let signature;
-    try { signature = await signVoucher(existing); }
+    try { signature = await signVoucher(existing, c); }
     catch (e) {
       // eslint-disable-next-line no-console
       console.warn(`[drip] could not sign the live voucher for ${identityKey}: ${e.shortMessage || e.message}`);
@@ -727,27 +769,27 @@ async function issueVoucher(identityKey, options) {
     if (payer === 'self' && !(await markShared(existing.redemptionId))) return { error: 'nothing_to_redeem' };
     return {
       ok: true, reoffered: true, payer: existing.payer,
-      to: railAddress(), data: encodeRedeem(existing, signature), chainId: rail().chainId,
+      to: addressOn(c), data: encodeRedeem(existing, signature), chainId: c.chainId, chain: c.key,
       voucher: { ...existing, signature },
       amount: existing.amount,
     };
   }
 
   const nowMs = Date.now();
-  const wallet = await walletFor(identityKey);
+  const wallet = await walletFor(identityKey, null, c);
   if (!wallet) return { error: 'no_wallet' };
 
   // The per-transaction ceiling the contract itself enforces; anything above stays banked
   // and rides the next redemption.
   let cap = 0n;
-  try { cap = BigInt(await distributor().getFunction('maxRewardPerTx')()); } catch (e) { cap = 0n; }
+  try { cap = BigInt(await distributorOn(c).getFunction('maxRewardPerTx')()); } catch (e) { cap = 0n; }
 
   const minRedeem = settings.minRedeemWei(await settings.load());
   // Never hand out a voucher the contract would refuse: it would only lock the tally until expiry.
-  const pay = await payState();
+  const pay = await payState(c);
   if (pay.known && (pay.paused || !pay.signerOk)) return { error: 'redeem_not_open' };
 
-  const token = await dripToken();
+  const token = await tokenOn(c);
   const deadline = Math.floor(nowMs / 1000) + config.dripVoucherTtlSeconds;
   const redemptionId = newRedemptionId(identityKey);
 
@@ -768,9 +810,9 @@ async function issueVoucher(identityKey, options) {
       [identityKey, amount.toString()]
     );
     await client.query(
-      `INSERT INTO drip_redemptions (identity_key, redemption_id, wallet, token, amount_wei, deadline, payer)
-       VALUES ($1, $2, $3, $4, $5::numeric, $6, $7)`,
-      [identityKey, redemptionId, wallet, token, amount.toString(), deadline, payer]
+      `INSERT INTO drip_redemptions (identity_key, redemption_id, wallet, token, amount_wei, deadline, payer, chain_id)
+       VALUES ($1, $2, $3, $4, $5::numeric, $6, $7, $8)`,
+      [identityKey, redemptionId, wallet, token, amount.toString(), deadline, payer, c.chainId]
     );
     return { amount };
   });
@@ -778,11 +820,11 @@ async function issueVoucher(identityKey, options) {
 
   const voucher = {
     redemptionId, recipient: wallet, token,
-    amount: held.amount.toString(), deadline, payer,
+    amount: held.amount.toString(), deadline, payer, chainId: c.chainId,
   };
   let signature;
   try {
-    signature = await signVoucher(voucher);
+    signature = await signVoucher(voucher, c);
   } catch (e) {
     // The hold must never outlive the failure that caused it: hand the LUV straight back.
     await releaseUnshared(redemptionId);
@@ -793,9 +835,9 @@ async function issueVoucher(identityKey, options) {
   if (payer === 'self' && !(await markShared(redemptionId))) return { error: 'nothing_to_redeem' };
   return {
     ok: true, payer,
-    to: railAddress(),
+    to: addressOn(c),
     data: encodeRedeem(voucher, signature),
-    chainId: rail().chainId,
+    chainId: c.chainId, chain: c.key,
     voucher: { ...voucher, signature },
     amount: voucher.amount,
   };
@@ -831,7 +873,7 @@ async function markPaid(redemptionId, txHash) {
       [r.rows[0].identity_key, r.rows[0].amount_wei]
     );
   });
-  _pay = { at: 0, v: null }; // the pool just changed
+  _pays.clear(); // a pool just changed
 }
 
 /** Hand back a voucher nobody outside this server has seen (a refused preflight, a signing error). */
@@ -866,14 +908,17 @@ async function release(redemptionId, unsharedOnly) {
  */
 const EXPIRY_GRACE_S = 300;
 async function reconcile() {
-  const d = distributor();
-  if (!d) return { checked: 0 };
   const now = Math.floor(Date.now() / 1000);
   const r = await db.query(
-    `SELECT redemption_id, deadline FROM drip_redemptions WHERE status='pending' ORDER BY id LIMIT 200`
+    `SELECT redemption_id, deadline, chain_id FROM drip_redemptions WHERE status='pending' ORDER BY id LIMIT 200`
   );
   let paid = 0; let expired = 0;
   for (const row of r.rows) {
+    // Each voucher is settled against the chain it was signed for. A voucher whose chain cannot be
+    // read (closed since, or unknown) is left held: LUV is never handed back on a guess.
+    const on = chains.get(Number(row.chain_id));
+    const d = on && on.rpcUrl && on.distributor ? new ethers.Contract(on.distributor, DIST_ABI, providerFor(on)) : null;
+    if (!d) continue;
     let delivered = false;
     try { delivered = await d.getFunction('isRedeemed')(row.redemption_id); } catch (e) { continue; }
     if (delivered) { await markPaid(row.redemption_id, null); paid++; }
@@ -983,16 +1028,18 @@ async function sponsorRedeem(identityKeys, opts) {
  */
 async function sponsorOne(identityKey, opts) {
   const o = opts || {};
-  if (!railAddress()) return { error: 'redeem_not_open' };
+  const c = chains.redeemChain(o.chain);
+  if (!c) return { error: 'chain_not_open' };
+  if (!addressOn(c)) return { error: 'redeem_not_open' };
   if (!config.relayerPrivateKey) return { error: 'no_relayer' };
   const set = await settings.load();
-  const relayer = new ethers.Wallet(config.relayerPrivateKey, provider());
-  const block = await sponsorBlock(o.force ? { sponsor_enabled: true, sponsor_max_gwei: Infinity } : set, relayer);
+  const relayer = new ethers.Wallet(config.relayerPrivateKey, providerFor(c));
+  const block = await sponsorBlock(o.force ? { sponsor_enabled: true, sponsor_max_gwei: Infinity } : set, relayer, c);
   if (block) return block;
 
-  const v = await issueVoucher(identityKey, { payer: 'sponsor' });
+  const v = await issueVoucher(identityKey, { payer: 'sponsor', chain: c.key });
   if (!v.ok) return v;
-  const d = distributor(relayer);
+  const d = distributorOn(c, relayer);
   const args = [v.voucher.recipient, v.voucher.token, BigInt(v.voucher.amount), v.voucher.redemptionId,
     BigInt(v.voucher.deadline), v.voucher.signature];
   try {
@@ -1010,7 +1057,7 @@ async function sponsorOne(identityKey, opts) {
     const rc = await tx.wait();
     const hash = rc.hash || tx.hash;
     await markPaid(v.voucher.redemptionId, hash);
-    return { ok: true, txHash: hash, redeemed: v.voucher.amount, payer: 'sponsor' };
+    return { ok: true, txHash: hash, redeemed: v.voucher.amount, payer: 'sponsor', chain: c.key, chainId: c.chainId, recipient: v.voucher.recipient };
   } catch (err) {
     // Sent but unconfirmed: it may still land, so the LUV stays held until the chain decides.
     // eslint-disable-next-line no-console
@@ -1076,6 +1123,6 @@ module.exports = {
   armOnLogin, status, collect, issueVoucher, liveVoucher, seasonEnd, seasonOver, bindWallet,
   markPaid, markShared, releaseExpired, releaseUnshared, reconcile,
   sponsorCandidates, sponsorRedeem, sponsorOne, sponsorBlock, sponsorTick,
-  creditIn, isSocial, payState, redeemStateOf, distributor, provider,
+  creditIn, isSocial, payState, redeemStateOf, distributor, provider, providerFor, walletFor,
   startReconciler, stopReconciler, startSponsorPass, stopSponsorPass,
 };

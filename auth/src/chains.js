@@ -25,10 +25,10 @@ const LUV = '0x2711111111683B8708cb9a48cBf36a51315F8254';   // the same address 
 
 // What is known about each chain. Facts only; nothing here opens a chain.
 const KNOWN = [
-  { key: 'ethereum', name: 'Ethereum', chainId: 1, gasCoin: 'ETH', priceId: 'coingecko:ethereum', explorer: 'https://etherscan.io', home: true },
-  { key: 'bnb', name: 'BNB Chain', chainId: 56, gasCoin: 'BNB', priceId: 'coingecko:binancecoin', explorer: 'https://bscscan.com' },
-  { key: 'injective', name: 'Injective', chainId: 1776, gasCoin: 'INJ', priceId: 'coingecko:injective-protocol', explorer: '' },
-  { key: 'zerog', name: '0G Aristotle', chainId: 16661, gasCoin: '0G', priceId: 'coingecko:zero-gravity', explorer: '' },
+  { key: 'ethereum', name: 'Ethereum', chainId: 1, gasCoin: 'ETH', priceId: 'coingecko:ethereum', explorer: 'https://etherscan.io', walletRpc: 'https://ethereum-rpc.publicnode.com', market: true, home: true },
+  { key: 'bnb', name: 'BNB Chain', chainId: 56, gasCoin: 'BNB', priceId: 'coingecko:binancecoin', explorer: 'https://bscscan.com', walletRpc: 'https://bsc-rpc.publicnode.com' },
+  { key: 'injective', name: 'Injective', chainId: 1776, gasCoin: 'INJ', priceId: 'coingecko:injective-protocol', explorer: '', walletRpc: 'https://sentry.evm-rpc.injective.network' },
+  { key: 'zerog', name: '0G Aristotle', chainId: 16661, gasCoin: '0G', priceId: 'coingecko:zero-gravity', explorer: '', walletRpc: 'https://evmrpc.0g.ai' },
 ];
 
 const isAddress = (a) => typeof a === 'string' && /^0x[0-9a-fA-F]{40}$/.test(a);
@@ -42,12 +42,14 @@ function build(config, env) {
     const K = k.key.toUpperCase();
     const c = {
       key: k.key, name: k.name, chainId: k.chainId, gasCoin: k.gasCoin, priceId: k.priceId, explorer: k.explorer, home: !!k.home,
+      market: !!k.market,             // is there a market for LUV on this chain (2026-12-31: Ethereum only)
+      walletRpc: k.walletRpc || '',   // a public RPC a wallet may be told about; never the backend's own
       rpcUrl: k.home ? config.rpcUrl : (e[`REDEEM_${K}_RPC_URL`] || ''),
       token: k.home ? config.luvTokenAddress : (e[`REDEEM_${K}_TOKEN`] || LUV),
       distributor: k.home ? (config.incentiveDistributorAddress || '') : (e[`REDEEM_${K}_DISTRIBUTOR`] || ''),
     };
     if (k.home && Number(config.chainId) !== k.chainId) {       // a test network stands in for the home chain
-      c.chainId = Number(config.chainId); c.name = `chain ${c.chainId}`; c.explorer = '';
+      c.chainId = Number(config.chainId); c.name = `chain ${c.chainId}`; c.explorer = ''; c.walletRpc = '';
     }
     const missing = [];
     if (!wanted.includes(c.key)) missing.push('not named in REDEEM_CHAINS');
@@ -78,7 +80,7 @@ function build(config, env) {
     unknown: () => unknown,
     /** What a page may be told: no RPC URLs (they can carry keys). */
     publicList: () => list.map((c) => ({
-      key: c.key, name: c.name, chainId: c.chainId, gasCoin: c.gasCoin, explorer: c.explorer,
+      key: c.key, name: c.name, chainId: c.chainId, gasCoin: c.gasCoin, explorer: c.explorer, walletRpc: c.walletRpc, market: c.market,
       token: c.token, distributor: c.distributor || null, enabled: c.enabled, home: c.home,
     })),
   };

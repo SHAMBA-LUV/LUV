@@ -51,19 +51,45 @@ On that chain, signed by the owner:
 Then in the backend's environment: `REDEEM_<KEY>_RPC_URL`, `REDEEM_<KEY>_DISTRIBUTOR`
 (`KEY` = `BNB`, `INJECTIVE`, `ZEROG`), add the key to `REDEEM_CHAINS`, restart.
 
-Still to build before a second chain is switched on: the redeem endpoints take a chain choice
-(today they use the home chain), each redemption row records its chain, the reconciler reads each
-open chain, the gas estimate is per chain in that chain's coin, and the wallet page offers the
-choice. The registry is the base those pieces read from.
+## The chooser (built 2026-12-31; Injective is the first chain it was built for)
+
+Everything a second chain needs in the backend and on the wallet page is in place. Injective stays
+closed only because it has no distributor yet: the day the checklist above is done and the three
+settings are added, it appears as a choice with no further code.
+
+- **Choosing.** `POST /airdrop/drip/voucher` and `POST /airdrop/redeem` take `{ "chain": "injective" }`.
+  Nothing given means Ethereum. A closed or unknown chain answers `chain_not_open`.
+- **One voucher, one chain.** A voucher's signature carries the chain id (EIP-712 domain), and the
+  ledger records it (`drip_redemptions.chain_id`). The distributor sits at the same address on every
+  chain, so this is what stops a voucher being used twice; the test sends each voucher to the other
+  chain and both are refused. While a voucher is live on one chain the same LUV cannot be offered on
+  another (`redeem_live_elsewhere`): it is sent there, or it expires and returns to COLLECTED.
+- **Where it lands.** On Ethereum, the participant's wallet as before (the smart account when there
+  is one). On any other chain, **always the key address**: the smart account is counterfactual and
+  its factory exists on Ethereum only, so LUV sent to that address elsewhere could not be moved.
+- **Settling.** Each pending voucher is checked against its own chain. One whose chain cannot be
+  read stays held; LUV is never handed back on a guess.
+- **Gas.** `GET /airdrop/gas?chain=injective` gives the fee in that chain's coin and in USD
+  (coins.llama.fi price). Gas paid for people uses the same relayer key, which needs that chain's
+  coin; the automatic gas-paid pass runs on Ethereum only.
+- **The page.** "Redeem on" lists every known chain; open ones can be pressed, closed ones say
+  "not open yet". For a chosen chain it shows that chain's gas, the address the LUV lands at, that
+  the page reads Ethereum balances only, and whether LUV has a market there.
+
+Not built: showing balances held on other chains, and bridging LUV between chains.
 
 ## What a page is told
 
-`GET /airdrop/drip` carries `redeemChain` (key, name, chainId, gasCoin, explorer) and
-`redeemChains` (every known chain with `enabled`). RPC URLs are never sent.
+`GET /airdrop/drip` carries `redeemChain` (the home chain), `redeemChains` (every known chain with
+`enabled`, `market`, and a public `walletRpc` a wallet may be offered) and `redeemOn` (for each open
+chain: whether this balance can be redeemed there now, and the address it would land at). The
+backend's own RPC URLs are never sent.
 
 ## Test
 
-`npm run selftest:chains` (16 checks, no network).
+`npm run selftest:chains` (16 checks, no network). `npm run selftest:chains-e2e` (38 checks: a real
+PostgreSQL and two local chains, one with Injective's chain id; the header of the file says how to
+start them).
 
 ---
 
