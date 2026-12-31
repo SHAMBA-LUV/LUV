@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 /*!
  * SHAMBA LUV — luv-drip.js: the LUVdrip. A MILLION LUV A DAY, EARNED BY LOGGING IN.
  *

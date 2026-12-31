@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 'use strict';
 /*
  * luv.app.js — the LUVwallet window (app.html).
@@ -170,6 +171,14 @@
     if (el) { el.className = 'vd ' + (chg > 0 ? 'up' : chg < 0 ? 'down' : ''); el.textContent = (chg > 0 ? '+' : '') + chg.toFixed(2) + '% in ' + Math.round((t1 - t0) / 3600000) + ' h'; }
   }
   window.addEventListener('resize', paintValue);
+  // The LUVwallet agreement: on by default, the holder's own to switch. Kept on this device; it gates nothing.
+  (function () {
+    const box = $('agree'); if (!box) return; const KEY = 'luv.agreement.v1';
+    const say = () => text('agreemsg', box.checked ? 'On. Kept on this device.' : 'Off on this device. Nothing changes in your wallet: it is still yours.');
+    try { if (localStorage.getItem(KEY) === 'off') box.checked = false; } catch (e) { /* storage off */ }
+    say();
+    box.addEventListener('change', () => { try { localStorage.setItem(KEY, box.checked ? 'on' : 'off'); } catch (e) { /* storage off */ } say(); });
+  })();
   // TAKE IT · OWN IT · USE IT · SHARE IT: each word opens the place where it is done
   document.querySelectorAll('[data-goto]').forEach((b) => b.addEventListener('click', () => {
     const tab = $(b.dataset.goto); if (tab) tab.click();

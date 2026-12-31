@@ -1,0 +1,14 @@
+SHAMBA LUV: licence, by part
+
+The LUVwallet, the client-side wallet that runs in the holder's browser, is free software under
+the GNU General Public License, version 3 or (at your option) any later version. The full text is
+in LICENSE.GPLv3. These files carry the notice "SPDX-License-Identifier: GPL-3.0-or-later":
+
+    app.html  app.css  app.js  luv.app.js  luvwallet.js  substrate/luv-drip.js
+
+Take it, own it, use it, share it.
+
+Files that came from elsewhere keep their own licence and say so in their headers
+(substrate/ethers.umd.min.js is MIT; the Uniswap marks in gfx/brand belong to Uniswap Labs).
+
+No other part of this repository has had a licence chosen yet. This file will name each one as it is decided.

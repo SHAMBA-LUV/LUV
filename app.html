@@ -13,7 +13,7 @@
 <meta property="og:image" content="https://luv.pythai.net/gfx/og-card.png?v=2">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="site.css?v=20">
-<link rel="stylesheet" href="app.css?v=8">
+<link rel="stylesheet" href="app.css?v=10">
 </head>
 <body class="opening">
 <nav class="nav"><div class="wrap">
@@ -75,7 +75,7 @@
     <section class="ww-value" aria-label="What your LUV is worth">
       <div class="vhead"><span class="vk">Your LUV, measured</span><b id="valnow">…</b><span class="vd" id="valchg"></span></div>
       <canvas id="valchart" height="72" role="img" aria-label="The value of your LUV over the last 48 hours"></canvas>
-      <p class="small" id="valnote">COLLECTED plus in your wallet, at the pair’s mid price, minute by minute for 48 hours. Between LUV trades the pool ratio stands still, so the dollar line moves with ETH. The LUV itself is counted, never estimated.</p>
+      <p class="small" id="valnote">COLLECTED plus in your wallet, at the pair’s mid price, minute by minute for 48 hours. Between LUV trades the pool ratio stands still, so the dollar line moves with ETH. The LUV itself is counted, never estimated: 1 LUV is 1 LUV, and that is what the LUV oracle derives the price from.</p>
     </section>
 
     <div class="ww-tabs" role="tablist" aria-label="Wallet sections">
@@ -197,6 +197,13 @@
         <li><button type="button" data-goto="tab-wallet" data-focus="sendbtn"><b>USE IT</b><span>Hold, SEND, receive, trade. Wallet to wallet there is no fee: 1 LUV == 1 LUV.</span></button></li>
         <li><button type="button" data-goto="tab-share" data-focus="sharehead"><b>SHARE IT</b><span>Pass the LUV on. Sharing is caring, and a share earns LUV back.</span></button></li>
       </ol>
+      <label class="ww-agree" for="agree">
+        <input type="checkbox" id="agree" checked>
+        <span class="tick" aria-hidden="true"></span>
+        <span class="words"><b>The LUVwallet agreement</b>This wallet is mine. I can hold my LUV, SEND it, RECEIVE it, SHARE it, or just sit and admire it. I need nobody’s permission and nobody needs mine. Keeping it safe is my job, and I innerstand that. The code is GPLv3 and open for anyone to read, me included. I LUV as I LUV.</span>
+      </label>
+      <p class="small" id="agreemsg" role="status">On. Kept on this device.</p>
+      <p class="small">Read the code: <a href="https://github.com/SHAMBA-LUV/LUV" target="_blank" rel="noopener">github.com/SHAMBA-LUV/LUV</a>, the wallet under <a href="https://github.com/SHAMBA-LUV/LUV/blob/main/LICENSE.GPLv3" target="_blank" rel="noopener">GPL-3.0-or-later</a>.</p>
       <p class="small">“Take it · own it · use it · share it” are the four words of the Professor Codephreak song <a href="https://soundcloud.com/mag-magnus/sets/takit-1" target="_blank" rel="noopener">takIT — takeitownit</a>, on SoundCloud.</p>
     </section>
 
@@ -237,10 +244,10 @@
 </div></footer>
 <script src="substrate/qrcode.js?v=1"></script>
 <script src="substrate/ethers.umd.min.js?v=6.13.4"></script>
-<script src="luvwallet.js?v=1"></script>
-<script src="substrate/luv-drip.js?v=6"></script>
-<script src="luv.app.js?v=55"></script>
-<script src="app.js?v=5"></script>
+<script src="luvwallet.js?v=2"></script>
+<script src="substrate/luv-drip.js?v=7"></script>
+<script src="luv.app.js?v=57"></script>
+<script src="app.js?v=6"></script>
 <script src="site.js?v=16"></script>
 </body>
 </html>

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
 /* app.css — the LUVwallet window, on the site's tokens (site.css loads first) */
 [hidden]{display:none!important}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
@@ -198,3 +199,11 @@ a.ww-out{text-decoration:none;display:inline-flex;align-items:center}
 @media (max-width:700px){.own4{grid-template-columns:1fr 1fr}.ww-own{padding:20px}}
 @media (max-width:380px){.own4{grid-template-columns:1fr}}
 .ww-expr{border-top:2px solid #6b5390}
+.ww-agree{display:grid;grid-template-columns:auto 1fr;gap:13px;align-items:start;margin:13px 0 5px;padding:16px;border:2px solid #0c9463;border-radius:12px;background:rgba(12,148,99,.08);cursor:pointer}
+.ww-agree input{position:absolute;opacity:0;width:1px;height:1px}
+.ww-agree .tick{position:relative;width:34px;height:34px;border-radius:50%;border:2px solid #6b5390;background:var(--ground);transition:background .34s ease,border-color .34s ease}
+.ww-agree .tick::after{content:"";position:absolute;left:11px;top:5px;width:8px;height:16px;border:solid transparent;border-width:0 3px 3px 0;transform:rotate(45deg)}
+.ww-agree input:checked+.tick{background:#0ecb81;border-color:#0ecb81;box-shadow:0 0 0 4px rgba(14,203,129,.2)} .ww-agree input:checked+.tick::after{border-color:#04130c}
+.ww-agree input:focus-visible+.tick{outline:3px solid #a7f3d0;outline-offset:3px}
+.ww-agree .words{font-size:.95rem;line-height:1.5;color:var(--ink)} .ww-agree .words b{display:block;margin-bottom:3px;color:#6ee7b7;font:600 .8rem var(--sans);letter-spacing:.13em;text-transform:uppercase}
+@media (prefers-reduced-motion:reduce){.ww-agree .tick{transition:none}}

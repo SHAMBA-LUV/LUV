@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 /*!
  * luvwallet.js — the client controller. The standard: the key is generated and held on the client's machine, in the
  * client's wallet; the platform only ever verifies a signature. Vendored ethers v6 (substrate/ethers.umd.min.js), no
