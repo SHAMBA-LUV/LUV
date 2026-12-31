@@ -303,8 +303,8 @@
     no_drip: 'Sign in with Google or GitHub to start the drip.',
     redeem_not_open: REDEEM_WHY.not_open, unfunded: REDEEM_WHY.unfunded, budget_spent: REDEEM_WHY.budget_spent,
     gas_too_high: 'Network fees are high right now, so we’re not sending. Try again later.',
-    relayer_empty: 'Free redeeming is paused while we top up its gas. Try again later.',
-    sponsor_off: 'Free redeeming is off right now.', no_relayer: 'Free redeeming is off right now.',
+    relayer_empty: 'Redeeming with the gas paid for you is paused while we top it up. Try again later.',
+    sponsor_off: 'Paying the gas for you is off right now.', no_relayer: 'Paying the gas for you is off right now.',
     redeem_pending: 'Sent, and waiting for Ethereum to confirm. This page updates when it does.',
     wallet_shared: 'This wallet already belongs to another sign-in’s drip.',
     no_wallet: 'Your wallet isn’t ready yet. Reload in a minute.',
@@ -380,7 +380,7 @@
 
     // Redeeming: the project pays when it can; otherwise a connected wallet pays its own gas.
     const redeem = ready && free ? redeemFree : selfReady && canPay ? redeemSelf : null;
-    const redeemLabel = 'Redeem ' + luv(accrued) + ' LUV' + (redeem === redeemFree ? ', free' : '');
+    const redeemLabel = 'Redeem ' + luv(accrued) + ' LUV' + (redeem === redeemFree ? ', gas paid for you' : '');
     const selfPays = redeem === redeemSelf;
     // REDEEM is possible at any time, and not recommended until the LUV received is worth far more than
     // the gas of the transaction. Both sides are measured here; "far more" is ten times.
@@ -393,8 +393,8 @@
     const bigLuv = (n) => (n >= 1e12 ? (n / 1e12).toLocaleString('en-US', { maximumFractionDigits: 1 }) + ' trillion' : n >= 1e9 ? (n / 1e9).toLocaleString('en-US', { maximumFractionDigits: 1 }) + ' billion' : Math.ceil(n).toLocaleString('en-US'));
     const suitable = needLuv ? ' At today’s price and gas, a suitable balance to redeem is about ' + bigLuv(needLuv) + ' LUV (worth ten times the gas). Both move, so this figure moves.' : '';
     const dollars = (v) => (v >= 1 ? '$' + v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : v > 0 ? '$' + v.toFixed(Math.min(18, 2 - Math.floor(Math.log10(v)))) : '$0');
-    text('redeemadvice', 'REDEEM is possible at any time. It is not recommended until the LUV you receive is worth far more than the gas of the transaction.'
-      + (advised === null ? '' : ' Now: COLLECTED is worth about ' + dollars(worthUsd) + ' and the gas is about ' + dollars(gasUsd) + (selfPays || !free ? '' : ', which we pay')
+    text('redeemadvice', 'REDEEM is free of the LUV transfer fee: every LUV you redeem arrives. It still needs the gas of the chain it is redeemed on, which is ETH on Ethereum. So REDEEM is possible at any time, and not recommended until the LUV you receive is worth far more than that gas.'
+      + (advised === null ? '' : ' Now: COLLECTED is worth about ' + dollars(worthUsd) + ' and the Ethereum gas is about ' + dollars(gasUsd) + (selfPays || !free ? '' : ', paid for you this time')
         + (advised ? '. It is worth it now.' : '. Not yet: keep collecting.' + suitable)));
     const adv = $('redeemadvice'); if (adv) adv.dataset.advised = advised === null ? '' : advised ? 'yes' : 'no';
     let reason = '';
@@ -438,7 +438,7 @@
 
     // the vault's own rows carry the same two acts, beside the figures they act on
     canCollectNow = canCollect;
-    const rb = $('redeembtn2'); if (rb) { rb.disabled = !redeem || busy; rb.onclick = redeem; rb.textContent = redeem === redeemFree ? 'Redeem, free' : 'Redeem'; rb.title = redeem ? (advised === false ? 'Possible now. Not recommended until the LUV is worth far more than the gas.' : '') : reason; }
+    const rb = $('redeembtn2'); if (rb) { rb.disabled = !redeem || busy; rb.onclick = redeem; rb.textContent = 'Redeem'; rb.title = redeem ? (advised === false ? 'Possible now. Not recommended until the LUV is worth far more than the gas.' : '') : reason; }
     const cb = $('collectbtn2'); if (cb) { cb.disabled = !canCollect || liveWei() < WEI || busy; cb.onclick = collect; }
     const rowd = $('row-drip'); if (rowd) rowd.hidden = !dripping;
     text('dripsub', dripping ? 'of ' + windowLuv + ' LUV ' + (week ? 'this week' : 'today') : '');

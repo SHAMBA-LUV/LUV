@@ -163,7 +163,10 @@ delivered on-chain only when someone decides it is worth a transaction.
 ## REDEEM — one transaction, two possible payers
 
 **REDEEM is possible at any time, and it is not recommended until the value of the LUV received far exceeds
-the value of the gas of the transaction** (operator, 2026-12-31). Paying their own gas, a participant can
+the value of the gas of the transaction** (operator, 2026-12-31). **REDEEM is free of the LUV transfer fee and
+still requires the gas of whichever chain it is redeemed on** (ETH on Ethereum): the distributor
+`0x607E477AB12406A3294A7Ba63817103f92D8f806` is in the token's `isExcludedFromFee` (read true on 2026-12-31),
+so every LUV redeemed arrives. The page never calls a redeem "free"; it says who pays the gas. Paying their own gas, a participant can
 redeem from one LUV (`selfRedeemState`); the larger minimum (`drip_min_redeem_luv`) applies only when the
 project pays the gas. The page measures both sides (COLLECTED at the pair's price, the gas at the current
 fee) and recommends a redeem only when the LUV is worth at least ten times the gas; until then COLLECT is
