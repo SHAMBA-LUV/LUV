@@ -1,0 +1,21 @@
+/* LUVbar: the styles of GATERAGE/ragebarclient (Apache-2.0), recoloured for LUV. Changed 2026-12-31. */
+:root{--rb-green:#0ecb81;--rb-hot:#ff7ab8;--rb-ink:#f6efe2;--rb-dim:#a99bbd;--rb-bg:#0b0712;--rb-edge:#c9a253}
+.luvbar{max-width:640px;margin:22px 0 6px}
+.luvbar label{display:block;font:600 .78rem var(--mono,ui-monospace,monospace);letter-spacing:.1em;color:var(--rb-edge);margin:0 0 6px}
+.ragebar-input{height:52px;display:block;width:100%;padding:0 16px;color:var(--rb-ink);background:var(--rb-bg);
+  border:3px double var(--rb-edge);border-radius:10px;caret-color:var(--rb-green);font-size:16px;font-family:var(--mono,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace)}
+.ragebar-input:focus{outline:0;border-color:var(--rb-green);box-shadow:0 0 0 3px rgba(14,203,129,.18)}
+.ragebar-input::placeholder{color:#8f80a6;opacity:1}
+.rb-wrap{position:relative;font-family:var(--mono,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace)}
+.rb-canvas{position:absolute;left:0;right:0;top:-52px;height:52px;width:100%;display:block;pointer-events:none;opacity:.9;border-radius:10px}
+.rb-meter{height:3px;border-radius:2px;background:#1c1329;overflow:hidden;margin:7px 0 0}
+.rb-meter i{display:block;height:100%;width:0;background:var(--rb-green);transition:width .18s ease,background .18s ease}
+.rb-stat{font-size:12px;color:var(--rb-dim);margin:7px 2px 0;letter-spacing:.03em;min-height:16px}
+.rb-stat.rb-hot{color:var(--rb-hot)}
+.rb-list{list-style:none;margin:9px 0 0;padding:0;display:grid;gap:6px;max-height:min(56vh,460px);overflow:auto}
+.rb-list li{margin:0}
+.rb-list a{display:block;padding:10px 12px;min-height:40px;border:1px solid #3a2a55;border-radius:8px;background:rgba(20,13,32,.96);color:var(--rb-ink);text-decoration:none;font-size:14px;line-height:1.45}
+.rb-list a:hover,.rb-list a:focus{border-color:var(--rb-green);background:#1a1029;outline:0}
+.rb-list .rb-k{color:var(--rb-green)}
+.rb-list .rb-note{display:block;color:var(--rb-dim);font-size:12px;margin-top:2px}
+@media (prefers-reduced-motion:reduce){.rb-meter i{transition:none}}

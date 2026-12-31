@@ -116,6 +116,40 @@ function fmt18(v, places = 6) {
 }
 const lp = (v) => `${fmt18(v, v < 10n ** 18n ? 6 : 3)} LP`;
 
+// v7 (2026-12-31): the locker takes any token, so the page can lock gold and bitcoin as well as LP.
+// Symbol and decimals were read from each contract on Ethereum on 2026-12-31 (symbol(), decimals()).
+const WBTC = "0x2260FAC5E5542a773Aa44fBCfeDf7C193bc2C599";
+const PAXG = "0x45804880De22913dAFE09f4980848ECE6EcbAf78";
+const XAUT = "0x68749665FF8D2d112Fa859AA293F07A622782F38";
+const TOKENS = [
+  { a: WBTC, sym: "WBTC", dec: 8, what: "bitcoin (WBTC)" },
+  { a: PAXG, sym: "PAXG", dec: 18, what: "gold (PAXG)" },
+  { a: XAUT, sym: "XAUt", dec: 6, what: "gold (XAUt)" },
+];
+const tokenOf = (a) => TOKENS.find((t) => same(t.a, a));
+// exact: integer units → decimal text, nothing rounded
+function fmtUnits(v, dec) {
+  const base = 10n ** BigInt(dec);
+  const frac = dec ? (v % base).toString().padStart(dec, "0").replace(/0+$/, "") : "";
+  return `${v / base}${frac ? "." + frac : ""}`;
+}
+// exact: decimal text → integer units; refuses anything it would have to round
+function toUnits(txt, dec) {
+  const m = /^(\d+)(?:\.(\d+))?$/.exec(String(txt).trim());
+  if (!m) throw new Error("write the amount as a plain number, like 0.5");
+  const frac = m[2] || "";
+  if (frac.length > dec) throw new Error(`this token has ${dec} decimal places, no more`);
+  return BigInt(m[1]) * 10n ** BigInt(dec) + BigInt(frac.padEnd(dec, "0") || "0");
+}
+// a locked amount in its own token's units; LP reads exactly as before
+const amt = (token, v) => {
+  if (same(token, PAIR)) return lp(v);
+  const t = tokenOf(token);
+  return t ? `${fmtUnits(v, t.dec)} ${t.sym}` : `${v} units of ${short(token)}`;
+};
+const YEARS7 = 2557, YEARS140 = 51135;   // 7 × 365.25 and 140 × 365.25 days, rounded up to whole days
+const LONG_DAYS = 3650;                  // past ten years the page asks for the number to be typed again
+
 // simulate a write exactly as `from` would send it; never signs anything
 async function simulate(from, data, to = LOCKER) {
   try { await call(to, data, from); return { ok: true, why: "would succeed" }; }
@@ -212,12 +246,12 @@ function renderLocks(locks) {
     };
     const overdue = !l.isLocked && !l.withdrawn ? ((NOW - l.unlockAt) / DAY).toFixed(1) + " d ago" : null;
     grid.append(
-      cell("Amount", lp(l.amount), "green"),
+      cell("Amount", amt(l.token, l.amount), "green"),
       cell(l.isLocked ? "Opens" : "Opened", day(l.unlockAt)),
       cell(l.isLocked ? "Days left" : "Matured", l.isLocked ? (Number(l.secsLeft) / DAY).toFixed(1) : overdue || "—", "big goldc"),
       cell("Gates", l.blocksLeft > 0n ? "time + block height" : "time"));
     box.append(grid);
-    box.append(el("p", "fine", `Exactly ${l.amount} LP wei · beneficiary ${l.beneficiary} · unlock ${utc(l.unlockAt)}`));
+    box.append(el("p", "fine", `Exactly ${l.amount} ${same(l.token, PAIR) ? "LP wei" : "base units of " + ((tokenOf(l.token) || {}).sym || l.token)} · beneficiary ${l.beneficiary} · unlock ${utc(l.unlockAt)}`));
   }
 }
 
@@ -250,13 +284,13 @@ async function renderDesk() {
 
   for (const l of live) {
     const mine = same(ACCOUNT, l.beneficiary);
-    const h = el("div", "head"); h.append(el("span", "kicker", `LOCK #${l.id} · ${lp(l.amount)} · ${l.isLocked ? "locked to " + day(l.unlockAt) : "matured " + day(l.unlockAt)}`));
+    const h = el("div", "head"); h.append(el("span", "kicker", `LOCK #${l.id} · ${amt(l.token, l.amount)} · ${l.isLocked ? "locked to " + day(l.unlockAt) : "matured " + day(l.unlockAt)}`));
     box.append(h);
 
     // 1 · redeem
     box.append(option("Redeem", "withdraw(" + l.id + ")",
       l.isLocked ? `Opens ${utc(l.unlockAt)}. Until then nobody can redeem it — the beneficiary included.`
-                 : `The LP returns to the beneficiary ${short(l.beneficiary)}, to the wei. The lock is closed for good; continuing afterwards means a new lock (below).`,
+                 : `The ${same(l.token, PAIR) ? "LP" : (tokenOf(l.token) || {}).sym || "token"} returns to the beneficiary ${short(l.beneficiary)}, to the last unit. The lock is closed for good; continuing afterwards means a new lock (below).`,
       [button("redeem", false, mine && !l.isLocked, (b) => send(b, SEL.withdraw + pad(l.id), `redeem lock #${l.id}`))],
       { from: l.beneficiary, data: () => SEL.withdraw + pad(l.id) }));
 
@@ -303,6 +337,41 @@ async function renderDesk() {
     " Two signatures: the approval, then the lock.",
     [dInp, el("span", "fine", "days"), lockBtn], null));
   box.lastChild.querySelector(".sim").textContent = bal > 0n ? "simulated at signing time" : "nothing to lock yet";
+
+  // 5 · lock gold or bitcoin — the same locker, another token (v7)
+  const gh = el("div", "head"); gh.append(el("span", "kicker", "LOCK GOLD OR BITCOIN")); box.append(gh);
+  const tSel = el("select", "inp");
+  for (const t of TOKENS) { const op = el("option", null, t.what); op.value = t.a; tSel.append(op); }
+  const aInp = el("input", "inp"); aInp.type = "text"; aInp.inputMode = "decimal"; aInp.placeholder = "amount"; aInp.autocomplete = "off";
+  const gDays = el("input", "inp"); gDays.type = "number"; gDays.min = "1"; gDays.max = String(MAX_DAYS); gDays.step = "1"; gDays.value = String(YEARS7);
+  const again = el("input", "inp"); again.type = "text"; again.inputMode = "numeric"; again.placeholder = "type the days again"; again.autocomplete = "off";
+  const gLbl = el("span", "fine", "");
+  tSel.style.width = "auto"; again.style.width = "11em";
+  const gBtn = button("approve + lock", true, !!ACCOUNT, (b) => lockToken(b, tSel.value, aInp.value, Number(gDays.value), again.value));
+  const preset = (label, d) => button(label, false, true, () => { gDays.value = String(d); gSync(); });
+  let gHeld = null;
+  const gSync = () => {
+    const t = tokenOf(tSel.value), d = Math.floor(Number(gDays.value));
+    const okDays = d >= 1 && d <= MAX_DAYS;
+    again.hidden = !(okDays && d > LONG_DAYS);
+    gLbl.textContent = (gHeld === null ? "" : `${ACCOUNT ? "your wallet" : "the treasury"} holds ${fmtUnits(gHeld, t.dec)} ${t.sym} · `) +
+      (okDays ? `${d} days → opens ${day(NOW + d * DAY)}` + (d > LONG_DAYS ? ". A lock can be made longer, never shorter. Type the number of days again to confirm." : "")
+              : `choose 1 to ${MAX_DAYS} days`);
+  };
+  const gRead = async () => {
+    gHeld = null; gSync();
+    try { gHeld = words(await call(tSel.value, SEL.balanceOf + pad(ACCOUNT || TREASURY)))[0]; } catch (e) { gHeld = null; }
+    gSync();
+  };
+  tSel.addEventListener("change", gRead);
+  [gDays, again].forEach((x) => x.addEventListener("input", gSync));
+  box.append(option("Lock gold or bitcoin", "approve(locker) → lock_for(token, amount, days, self)",
+    "The locker holds any token, not only LP. Choose the token, write the amount, choose the term. " +
+    "The one who locks is the beneficiary: only that address can extend the lock, or take the tokens back when it opens. " +
+    "Two signatures: the approval, then the lock. Nothing is sent before it has been simulated against Ethereum.",
+    [tSel, aInp, preset("7 years", YEARS7), preset("140 years", YEARS140), gDays, el("span", "fine", "days"), again, gBtn, gLbl], null));
+  box.lastChild.querySelector(".sim").textContent = "simulated at signing time";
+  gRead();
 
   resimulate();
 }
@@ -372,6 +441,31 @@ async function lockAfresh(btn, amount, days) {
   await send(btn, SEL.lock_for + pad(PAIR) + pad(amount) + pad(BigInt(days * DAY)) + pad(ACCOUNT), `lock ${lp(amount)} for ${days} days`);
 }
 
+// v7: lock a token that is not the LP (gold, bitcoin). Same locker call as lockAfresh, with that token's address.
+async function lockToken(btn, token, amountTxt, days, typedAgain) {
+  const t = tokenOf(token);
+  if (!ACCOUNT || !t) { log(el("div", null, "lock: connect a wallet first")); return; }
+  days = Math.floor(days);
+  if (!(days >= 1 && days <= MAX_DAYS)) { log(el("div", null, `lock: choose 1 to ${MAX_DAYS} days`)); return; }
+  if (days > LONG_DAYS && String(typedAgain).trim() !== String(days)) {
+    log(el("div", null, `lock: ${days} days is ${(days / 365.25).toFixed(1)} years and cannot be shortened. Type ${days} in the second box to confirm.`)); return;
+  }
+  let amount;
+  try { amount = toUnits(amountTxt, t.dec); } catch (e) { log(el("div", null, `lock: ${e.message}`)); return; }
+  if (amount === 0n) { log(el("div", null, "lock: the amount is zero")); return; }
+  const [held] = words(await call(token, SEL.balanceOf + pad(ACCOUNT)));
+  if (held < amount) { log(el("div", null, `lock: this wallet holds ${fmtUnits(held, t.dec)} ${t.sym}, less than ${fmtUnits(amount, t.dec)}`)); return; }
+  const what = `${fmtUnits(amount, t.dec)} ${t.sym}`;
+  const [allow] = words(await call(token, SEL.allowance + pad(ACCOUNT) + pad(LOCKER)));
+  if (allow < amount) {
+    // Tether-style tokens refuse to change a non-zero approval: clear it first
+    if (allow > 0n && !(await send(btn, SEL.approve + pad(LOCKER) + pad(0n), `clear the old approval of ${t.sym}`, token))) return;
+    if (!(await send(btn, SEL.approve + pad(LOCKER) + pad(amount), `approve the locker for ${what}`, token))) return;
+  }
+  await send(btn, SEL.lock_for + pad(token) + pad(amount) + pad(BigInt(days * DAY)) + pad(ACCOUNT),
+    `lock ${what} for ${days} days, to ${day(NOW + days * DAY)}`);
+}
+
 /* ── who is connected: the roles the chain gives this address ───────────────── */
 async function showRoles() {
   if (!ACCOUNT) return;
@@ -379,9 +473,9 @@ async function showRoles() {
   const [luvBal] = words(await call(LUV, SEL.balanceOf + pad(ACCOUNT)));
   const ids = words(await call(LOCKER, SEL.locks_of + pad(ACCOUNT))).slice(2).map(String);
   const live = LOCKS.filter((l) => same(l.beneficiary, ACCOUNT) && !l.withdrawn);
-  const lockedLp = live.reduce((t, l) => t + l.amount, 0n);
+  const lockedLp = live.filter((l) => same(l.token, PAIR)).reduce((t, l) => t + l.amount, 0n);   // v7: LP only; other tokens are listed by the desk
   const roles = [];
-  if (lockedLp > 0n) roles.push(`LP OWNER — ${lp(lockedLp)} in the locker (lock${live.length > 1 ? "s" : ""} ${live.map((l) => "#" + l.id).join(", ")})`);
+  if (lockedLp > 0n) roles.push(`LP OWNER — ${lp(lockedLp)} in the locker (lock${live.length > 1 ? "s" : ""} ${live.filter((l) => same(l.token, PAIR)).map((l) => "#" + l.id).join(", ")})`);
   if (lpBal > 0n) roles.push(`LP OWNER — ${lp(lpBal)} in your wallet, unlocked`);
   if (ids.length && !live.length) roles.push(`past beneficiary of lock${ids.length > 1 ? "s" : ""} #${ids.join(", #")} (redeemed)`);
   if (luvBal > 0n) roles.push(`LUV holder — ${fmt18(luvBal, 0)} LUV`);

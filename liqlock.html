@@ -77,6 +77,8 @@ footer a{color:var(--pink);text-decoration:underline;text-underline-offset:3px}
 .act:hover:not(:disabled){background:rgba(255,209,102,.12)}.act:disabled{opacity:.4;cursor:not-allowed}
 .act.primary{background:var(--gold);color:#0c0814}
 .inp{font:inherit;font-family:var(--mono);font-size:.9rem;width:7.5em;padding:7px 9px;border-radius:9px;border:1px solid #2c2244;background:#0c0814;color:#fff}
+select.inp{max-width:100%;min-width:0;text-overflow:ellipsis}
+.card .fine,.card code{overflow-wrap:anywhere}.card{min-width:0}
 .who-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:.4em 0 .9em}
 .txlog{font-family:var(--mono);font-size:.82rem;color:#dcd6e8;margin-top:.6em;word-break:break-all}
 
@@ -329,7 +331,7 @@ a:hover b,a:hover code,a:hover span{color:#0ecb81 !important}
   &nbsp;·&nbsp; 1 LUV === 1 LUV<br>
   built to <a href="https://github.com/cypherpunk2048/overlord" target="_blank" rel="noopener">cypherpunk2048</a>: read from the chain by your browser, no keys held, no dependencies, every transaction signed in your own wallet
 </footer>
-<script src="liqlock.js?v=6"></script>
+<script src="liqlock.js?v=7"></script>
 <script src="substrate/luv-share.js?v=9"></script>
 <script src="substrate/luv-cardshare.js?v=1"></script>
 <script src="site.js?v=18"></script>
