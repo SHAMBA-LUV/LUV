@@ -24,6 +24,14 @@ redeem (125,000 gas) at that day's prices: Ethereum about $0.017 to $0.031, BNB 
 $0.003, Injective about $0.0001, 0G Aristotle about $0.00003. These move; measure again before
 quoting them.
 
+**Open in the registry is not the same as able to pay.** Read from Ethereum on 2026-12-31 (block
+26,753,361): the distributor at `0x607E…f806` reverts on `redeemDigest` and `redeemBudgetRemaining`, so it
+is the deployment from before the redeem function; it holds 0 LUV; and its `signer` is the owner, not the
+backend's voucher signer. The backend reads this and answers `not_open`, so no voucher is issued and
+nothing is held. The wallet page says "REDEEM is not open yet" and shows the chain as "not open yet".
+Redeeming opens when the owner deploys the current IncentiveDistributor, sets its signer, exempts it from
+the token's fee, funds it, and `INCENTIVE_DISTRIBUTOR_ADDRESS` points at it.
+
 ## When a chain is open
 
 All of these, or it stays closed:

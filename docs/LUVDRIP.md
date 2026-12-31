@@ -162,6 +162,10 @@ delivered on-chain only when someone decides it is worth a transaction.
 
 ## REDEEM — one transaction, two possible payers
 
+> **State on 2026-12-31:** REDEEM is not open on Ethereum yet. The live distributor predates the redeem
+> function and holds 0 LUV (see [CHAINS.md](CHAINS.md)). Everything below describes the rail as built and
+> tested; COLLECTED is kept in the ledger until the new distributor is deployed and funded.
+
 **REDEEM is possible at any time, and it is not recommended until the value of the LUV received far exceeds
 the value of the gas of the transaction** (operator, 2026-12-31). **REDEEM is free of the LUV transfer fee and
 still requires the gas of whichever chain it is redeemed on** (ETH on Ethereum): the distributor

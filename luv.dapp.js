@@ -405,13 +405,18 @@
     const bigLuv = (n) => (n >= 1e12 ? (n / 1e12).toLocaleString('en-US', { maximumFractionDigits: 1 }) + ' trillion' : n >= 1e9 ? (n / 1e9).toLocaleString('en-US', { maximumFractionDigits: 1 }) + ' billion' : Math.ceil(n).toLocaleString('en-US'));
     const suitable = needLuv ? ' At today’s price and gas, a suitable balance to redeem is about ' + bigLuv(needLuv) + ' LUV (worth ten times the gas). Both move, so this figure moves.' : '';
     const dollars = (v) => (v >= 1 ? '$' + v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : v > 0 ? '$' + v.toFixed(Math.min(18, 2 - Math.floor(Math.log10(v)))) : '$0');
-    text('redeemadvice', 'REDEEM is free of the LUV transfer fee: every LUV you redeem arrives. It still needs the gas of the chain it is redeemed on, which is ' + rc.gasCoin + ' on ' + rc.name + '. So REDEEM is possible at any time, and not recommended until the LUV you receive is worth far more than that gas.'
+    // Is redeeming there at all on this chain? 'not_open' is the backend's reading of the chain: no redeem
+    // contract, or one that is paused or has another signer. The page does not promise what the chain cannot do.
+    const railOpen = redeemState !== 'not_open';
+    const openOn = {}; (d.redeemOn || []).forEach((o) => { openOn[o.key] = o.state !== 'not_open'; });
+    if (!railOpen) text('redeemadvice', 'REDEEM is not open yet' + (picked ? ' on ' + rc.name : '') + ': the contract that pays it out is not in place. COLLECT keeps banking your LUV, and the balance is kept until it opens. When it does, a redeem carries no LUV transfer fee and needs the gas of the chain it lands on.');
+    else text('redeemadvice', 'REDEEM is free of the LUV transfer fee: every LUV you redeem arrives. It still needs the gas of the chain it is redeemed on, which is ' + rc.gasCoin + ' on ' + rc.name + '. So REDEEM is possible at any time, and not recommended until the LUV you receive is worth far more than that gas.'
       + (advised === null ? '' : ' Now: COLLECTED is worth about ' + dollars(worthUsd) + ' and the ' + rc.name + ' gas is about ' + dollars(gasUsd) + (selfPays || !free ? '' : ', paid for you this time')
         + (advised ? '. It is worth it now.' : '. Not yet: keep collecting.' + suitable))
       + (picked ? ' On ' + rc.name + ' the LUV lands at your key address' + (onChain.recipient ? ' ' + onChain.recipient : '') + ', and this page shows Ethereum balances only.'
         + (rc.market ? '' : ' There is no market for LUV on ' + rc.name + ' yet, so it cannot be traded there today.') : ''));
-    paintChains(chainList, rc);
-    const adv = $('redeemadvice'); if (adv) adv.dataset.advised = advised === null ? '' : advised ? 'yes' : 'no';
+    paintChains(chainList, rc, openOn);
+    const adv = $('redeemadvice'); if (adv) adv.dataset.advised = !railOpen || advised === null ? '' : advised ? 'yes' : 'no';
     let reason = '';
     if (selfReady && !redeem) reason = 'To redeem now you pay the gas yourself: open this page in a browser with an Ethereum wallet.' + (redeemState === 'below_minimum' ? ' We pay the gas from ' + luv(d.minRedeemWei) + ' LUV.' : '');
     else if (selfPays) reason = 'You pay the ' + rc.name + ' gas' + (gas && gas.redeemFeeEth ? ', about ' + Number(gas.redeemFeeEth).toFixed(6) + ' ' + rc.gasCoin + (gas.redeemFeeUsd != null ? ' ($' + gas.redeemFeeUsd.toFixed(2) + ')' : '') : '') + '.';
@@ -552,9 +557,10 @@
     paintDrip();
     if (redeemKey && !gasBy[redeemKey]) j('/airdrop/gas?chain=' + redeemKey).then((g) => { gasBy[c.key] = g; paintDrip(); }).catch(() => {});
   }
-  function paintChains(list, current) {
+  function paintChains(list, current, openOn) {
+    const live = (c) => c.enabled && (openOn || {})[c.key] !== false;   // configured, and the chain says it can pay
     const box = $('redeemchains'); if (!box) return;
-    const sig = list.map((c) => c.key + (c.enabled ? 1 : 0)).join() + '|' + current.key;
+    const sig = list.map((c) => c.key + (c.enabled ? 1 : 0) + (live(c) ? 1 : 0)).join() + '|' + current.key;
     if (box.dataset.sig === sig) return;
     box.dataset.sig = sig; box.textContent = '';
     box.hidden = list.length < 2;
@@ -564,8 +570,8 @@
       const b = make('button', 'rc-chain', c.name);
       b.type = 'button'; b.disabled = !c.enabled;
       b.setAttribute('aria-pressed', c.key === current.key ? 'true' : 'false');
-      b.append(make('small', '', c.enabled ? 'gas in ' + c.gasCoin : 'not open yet'));
-      b.title = c.enabled ? 'Redeem on ' + c.name + '. Gas is paid in ' + c.gasCoin + '.' : 'Redeem on ' + c.name + ' is not open yet.';
+      b.append(make('small', '', live(c) ? 'gas in ' + c.gasCoin : 'not open yet'));
+      b.title = live(c) ? 'Redeem on ' + c.name + '. Gas is paid in ' + c.gasCoin + '.' : 'Redeem on ' + c.name + ' is not open yet.';
       if (c.enabled) b.addEventListener('click', () => chooseChain(c));
       box.append(b);
     });
