@@ -40,6 +40,7 @@
 const crypto = require('crypto');
 const ethers = require('../ethers');
 const { config } = require('../config');
+const chains = require('../chains');
 const { getVoucherSigner } = require('../signer-vault');
 const db = require('../db');
 const settings = require('../settings');
@@ -79,14 +80,18 @@ function refusal(err) {
   return 'redeem_failed';
 }
 
+// The chain a redeem lands on comes from the registry (src/chains.js). One is open today: Ethereum.
+// `rail()` is that chain; `railAddress()` is its distributor, or '' while the chain is closed.
+const rail = () => chains.redeemChain();
+const railAddress = () => { const c = rail(); return c && c.enabled ? c.distributor : ''; };
 let _provider = null;
 function provider() {
-  if (!_provider) _provider = new ethers.JsonRpcProvider(config.rpcUrl, config.chainId);
+  if (!_provider) _provider = new ethers.JsonRpcProvider(rail().rpcUrl, rail().chainId);
   return _provider;
 }
 function distributor(runner) {
-  if (!config.incentiveDistributorAddress) return null;
-  return new ethers.Contract(config.incentiveDistributorAddress, DIST_ABI, runner || provider());
+  if (!railAddress()) return null;
+  return new ethers.Contract(railAddress(), DIST_ABI, runner || provider());
 }
 
 // ── the rate: an on-chain variable, read live ────────────────────────────────
@@ -569,6 +574,9 @@ async function status(identityKey) {
     redeemState: redeemStateOf(s.bankedWei, pay, minRedeem),
     // paying one's own gas, a redeem is open from one LUV: possible at any time, the participant's call
     selfRedeemState: redeemStateOf(s.bankedWei, pay, MIN_COLLECT_WEI),
+    // where a redeem lands (one chain is open today), and every chain the registry knows
+    redeemChain: (({ key, name, chainId, gasCoin, explorer }) => ({ key, name, chainId, gasCoin, explorer }))(rail()),
+    redeemChains: chains.publicList(),
     // the figure for THIS window is the cap it was armed with; a mid-window retune never
     // rewrites a day already flowing (`nextDailyWei` is what the next login will arm)
     // `dailyWei` is one day's share of it (a loyal window holds a week), `capWei` the whole window
@@ -694,7 +702,7 @@ function encodeRedeem(v, signature) {
 async function issueVoucher(identityKey, options) {
   const opts = options || {};
   const payer = opts.payer === 'sponsor' ? 'sponsor' : 'self';
-  if (!config.incentiveDistributorAddress) return { error: 'redeem_not_open' };
+  if (!railAddress()) return { error: 'redeem_not_open' };
 
   // Is the REDEEM rail actually there? A distributor deployed before the drip carries no
   // redeemDigest, so a voucher could never be signed — say so BEFORE holding anyone's LUV.
@@ -719,7 +727,7 @@ async function issueVoucher(identityKey, options) {
     if (payer === 'self' && !(await markShared(existing.redemptionId))) return { error: 'nothing_to_redeem' };
     return {
       ok: true, reoffered: true, payer: existing.payer,
-      to: config.incentiveDistributorAddress, data: encodeRedeem(existing, signature), chainId: config.chainId,
+      to: railAddress(), data: encodeRedeem(existing, signature), chainId: rail().chainId,
       voucher: { ...existing, signature },
       amount: existing.amount,
     };
@@ -785,9 +793,9 @@ async function issueVoucher(identityKey, options) {
   if (payer === 'self' && !(await markShared(redemptionId))) return { error: 'nothing_to_redeem' };
   return {
     ok: true, payer,
-    to: config.incentiveDistributorAddress,
+    to: railAddress(),
     data: encodeRedeem(voucher, signature),
-    chainId: config.chainId,
+    chainId: rail().chainId,
     voucher: { ...voucher, signature },
     amount: voucher.amount,
   };
@@ -902,7 +910,7 @@ async function sponsorCandidates(limit) {
  */
 async function sponsorRedeem(identityKeys, opts) {
   const o = opts || {};
-  if (!config.incentiveDistributorAddress) return { error: 'redeem_not_open' };
+  if (!railAddress()) return { error: 'redeem_not_open' };
   if (!config.relayerPrivateKey) return { error: 'no_relayer' };
   const set = await settings.load();
   if (!set.sponsor_enabled && !o.force) return { error: 'sponsor_off' };
@@ -975,7 +983,7 @@ async function sponsorRedeem(identityKeys, opts) {
  */
 async function sponsorOne(identityKey, opts) {
   const o = opts || {};
-  if (!config.incentiveDistributorAddress) return { error: 'redeem_not_open' };
+  if (!railAddress()) return { error: 'redeem_not_open' };
   if (!config.relayerPrivateKey) return { error: 'no_relayer' };
   const set = await settings.load();
   const relayer = new ethers.Wallet(config.relayerPrivateKey, provider());
@@ -1015,7 +1023,7 @@ async function sponsorOne(identityKey, opts) {
 
 let _timer = null;
 function startReconciler() {
-  if (_timer || !config.incentiveDistributorAddress) return;
+  if (_timer || !railAddress()) return;
   _timer = setInterval(() => {
     reconcile().catch((err) => {
       // eslint-disable-next-line no-console

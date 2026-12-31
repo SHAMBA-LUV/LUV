@@ -385,6 +385,7 @@
     // REDEEM is possible at any time, and not recommended until the LUV received is worth far more than
     // the gas of the transaction. Both sides are measured here; "far more" is ten times.
     const FAR = 10;
+    const rc = d.redeemChain || { name: 'Ethereum', gasCoin: 'ETH' };   // the chain a redeem lands on, from the registry
     const worthUsd = market && market.oneTrillionUsd != null ? Number(accrued / WEI) / 1e12 * market.oneTrillionUsd : null;
     const gasUsd = gas && gas.redeemFeeUsd != null ? Number(gas.redeemFeeUsd) : null;
     const advised = worthUsd === null || gasUsd === null ? null : worthUsd >= gasUsd * FAR;
@@ -393,8 +394,8 @@
     const bigLuv = (n) => (n >= 1e12 ? (n / 1e12).toLocaleString('en-US', { maximumFractionDigits: 1 }) + ' trillion' : n >= 1e9 ? (n / 1e9).toLocaleString('en-US', { maximumFractionDigits: 1 }) + ' billion' : Math.ceil(n).toLocaleString('en-US'));
     const suitable = needLuv ? ' At today’s price and gas, a suitable balance to redeem is about ' + bigLuv(needLuv) + ' LUV (worth ten times the gas). Both move, so this figure moves.' : '';
     const dollars = (v) => (v >= 1 ? '$' + v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : v > 0 ? '$' + v.toFixed(Math.min(18, 2 - Math.floor(Math.log10(v)))) : '$0');
-    text('redeemadvice', 'REDEEM is free of the LUV transfer fee: every LUV you redeem arrives. It still needs the gas of the chain it is redeemed on, which is ETH on Ethereum. So REDEEM is possible at any time, and not recommended until the LUV you receive is worth far more than that gas.'
-      + (advised === null ? '' : ' Now: COLLECTED is worth about ' + dollars(worthUsd) + ' and the Ethereum gas is about ' + dollars(gasUsd) + (selfPays || !free ? '' : ', paid for you this time')
+    text('redeemadvice', 'REDEEM is free of the LUV transfer fee: every LUV you redeem arrives. It still needs the gas of the chain it is redeemed on, which is ' + rc.gasCoin + ' on ' + rc.name + '. So REDEEM is possible at any time, and not recommended until the LUV you receive is worth far more than that gas.'
+      + (advised === null ? '' : ' Now: COLLECTED is worth about ' + dollars(worthUsd) + ' and the ' + rc.name + ' gas is about ' + dollars(gasUsd) + (selfPays || !free ? '' : ', paid for you this time')
         + (advised ? '. It is worth it now.' : '. Not yet: keep collecting.' + suitable)));
     const adv = $('redeemadvice'); if (adv) adv.dataset.advised = advised === null ? '' : advised ? 'yes' : 'no';
     let reason = '';

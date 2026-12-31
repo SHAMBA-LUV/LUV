@@ -116,6 +116,13 @@ function start() {
     // eslint-disable-next-line no-console
     console.log(`[shambaluv-auth] batch gesture mode: flush every ${config.batchIntervalMs}ms or at ${config.batchMaxSize} queued`);
   }
+  {
+    const chains = require('./chains');
+    const open = chains.enabled().map((c) => `${c.name} (${c.chainId})`).join(', ') || 'none';
+    const closed = chains.all().filter((c) => !c.enabled).map((c) => c.name).join(', ');
+    // eslint-disable-next-line no-console
+    console.log(`[shambaluv-auth] redeem chains open: ${open}${closed ? ` · known, closed: ${closed}` : ''}${chains.unknown().length ? ` · unknown names in REDEEM_CHAINS: ${chains.unknown().join(', ')}` : ''}`);
+  }
   if (config.incentiveDistributorAddress) {
     const { startPayoutWorker } = require('./actions');
     startPayoutWorker();
