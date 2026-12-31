@@ -13,7 +13,7 @@
 <meta property="og:image" content="https://luv.pythai.net/gfx/og-card.png?v=2">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="site.css?v=20">
-<link rel="stylesheet" href="app.css?v=6">
+<link rel="stylesheet" href="app.css?v=8">
 </head>
 <body class="opening">
 <nav class="nav"><div class="wrap">
@@ -33,9 +33,11 @@
     <h1 class="ww-name">LUVwallet</h1>
     <button class="ww-addr authed-only" id="copyshort" type="button" title="Copy your address"><span id="addrshort">…</span><span class="ww-copy" id="copyshortmsg">Copy</span></button>
     <span class="ww-state" id="connstate" data-state="wait"><i aria-hidden="true"></i><span id="conntext">Connecting</span></span>
+    <a class="ww-out" id="desklink" href="admin.html" hidden>Rewards desk</a>
     <button class="ww-out authed-only" id="logout" type="button">Sign out</button>
   </header>
   <p class="sr" id="live" role="status" aria-live="polite"></p>
+  <p class="ww-creed"><span>LUV is priceless</span><span aria-hidden="true">❤</span><span>1 LUV == 1 LUV</span></p>
 
   <!-- opening -->
   <div class="ww-pane when-opening">
@@ -60,14 +62,21 @@
       <button class="ww-main" id="dripmain" type="button" disabled>One moment…</button>
       <p class="ww-reason" id="dripreason"></p>
       <button class="ww-second" id="dripsecond" type="button" hidden></button>
+      <p class="ww-measure">LUV is measured, not estimated: every amount here is a whole number of 10<sup>−18</sup> LUV, to <a href="https://scientific.pythai.net/#accuracy" target="_blank" rel="noopener">SCIEN·TIFIC accuracy</a>. The figure on COLLECT is the meter’s own, cut and never rounded up. Press a figure to step it from whole LUV to 2, 6 and all 18 decimal places, and round again.</p>
       <p class="taskmsg" id="redeemmsg" role="status"></p>
       <p class="ww-note" id="accheld" hidden></p>
     </section>
 
     <dl class="ww-bal">
-      <div><dt>Collected</dt><dd><span id="accluv">…</span> <small>LUV</small></dd><dd class="sub" id="accusd"></dd></div>
+      <div><dt>COLLECTED</dt><dd><span id="accluv" role="button" tabindex="0" title="Press to change the decimal places shown">…</span> <small>LUV</small></dd><dd class="sub" id="accusd"></dd></div>
       <div><dt>In your wallet</dt><dd><span id="holdluv">…</span> <small>LUV</small></dd><dd class="sub" id="holdsub"></dd></div>
     </dl>
+
+    <section class="ww-value" aria-label="What your LUV is worth">
+      <div class="vhead"><span class="vk">Your LUV, measured</span><b id="valnow">…</b><span class="vd" id="valchg"></span></div>
+      <canvas id="valchart" height="72" role="img" aria-label="The value of your LUV over the last 48 hours"></canvas>
+      <p class="small" id="valnote">COLLECTED plus in your wallet, at the pair’s mid price, minute by minute for 48 hours. Between LUV trades the pool ratio stands still, so the dollar line moves with ETH. The LUV itself is counted, never estimated.</p>
+    </section>
 
     <div class="ww-tabs" role="tablist" aria-label="Wallet sections">
       <button role="tab" id="tab-wallet" aria-controls="pane-wallet" aria-selected="true" type="button">Wallet</button>
@@ -82,7 +91,7 @@
           <span class="pubkey-label">Your address on Ethereum</span>
           <div class="walletaddr pub" id="youwallet">provisioning…</div>
           <div class="row">
-            <button class="wact" id="sendbtn" type="button">Send</button>
+            <button class="wact" id="sendbtn" type="button">SEND</button>
             <button class="wact" id="recvbtn" type="button">Receive</button>
             <button class="btn" id="copywallet" type="button">Copy address</button>
           </div>
@@ -100,7 +109,13 @@
 
     <div class="ww-pane" role="tabpanel" id="pane-share" aria-labelledby="tab-share" tabindex="0" hidden>
       <h2 id="sharehead">Share LUV, earn LUV</h2>
-      <p>Post about LUV and paste the link here. Once approved, the reward joins the same balance as your LUVdrip. Each post counts once. You’re rewarded for these posts, so say so where your platform asks for it.</p>
+      <p class="ww-lead">With LUV, sharing is caring.</p>
+      <ol class="steps3">
+        <li><b>Share.</b> Do one of the tasks below: a post, a reply, a review.</li>
+        <li><b>Send the link.</b> Paste it under that task. Each link counts once.</li>
+        <li><b>COLLECTED.</b> When it is approved, the amount shown on the task joins your COLLECTED balance, the same one the LUVdrip fills. Redeem sends it to your wallet.</li>
+      </ol>
+      <p class="small">Amounts and daily limits are set on Ethereum in the rewards contract and read from it, so the figure on a task is the figure paid. You’re rewarded for these posts, so say so where your platform asks for it.</p>
       <dl class="luvval"><div><dt>1 trillion LUV on Uniswap now</dt><dd data-luv-1t>…</dd></div><div><dt>Price of 1 LUV</dt><dd data-luv-one>…</dd></div></dl>
       <div class="row sharebtns">
         <button class="btn" type="button" id="share-native" hidden>Share…</button>
@@ -167,6 +182,33 @@
       </div>
       <p class="small">Sending LUV from wallet to wallet has no fee.</p>
     </div>
+    <ul class="ww-expr" aria-label="Expressions of LUV">
+      <li id="x-drop"><b>DROPPED</b><span>The LUVdrip is attention returned: a million a day for arriving. Thanks a million.</span></li>
+      <li id="x-share"><b>SHARED</b><span>A share is care made visible. With LUV, sharing is caring, and the reward joins COLLECTED.</span></li>
+      <li id="x-lock"><b>LOCKED</b><span>A lock is patience kept in public. <a href="liqlock.html">Read the liquidity lock’s state today</a>, from the chain.</span></li>
+    </ul>
+
+    <section class="ww-own" id="yours" aria-labelledby="yourshead">
+      <h2 id="yourshead">This wallet is yours</h2>
+      <p class="ww-lead">It was made for you, and it belongs to you: yours to keep, move, spend, give away or walk off with. We ask nothing back and need no permission from us.</p>
+      <ol class="own4">
+        <li><button type="button" data-goto="tab-security" data-focus="pkrow"><b>TAKE IT</b><span>Take the key. It is shown to you alone, and you can save it or load it into any Ethereum wallet.</span></button></li>
+        <li><button type="button" data-goto="tab-security" data-focus="clientwallet"><b>OWN IT</b><span>Have our copy shredded, or make the key on your own device. From then on only you hold it.</span></button></li>
+        <li><button type="button" data-goto="tab-wallet" data-focus="sendbtn"><b>USE IT</b><span>Hold, SEND, receive, trade. Wallet to wallet there is no fee: 1 LUV == 1 LUV.</span></button></li>
+        <li><button type="button" data-goto="tab-share" data-focus="sharehead"><b>SHARE IT</b><span>Pass the LUV on. Sharing is caring, and a share earns LUV back.</span></button></li>
+      </ol>
+      <p class="small">“Take it · own it · use it · share it” are the four words of the Professor Codephreak song <a href="https://soundcloud.com/mag-magnus/sets/takit-1" target="_blank" rel="noopener">takIT — takeitownit</a>, on SoundCloud.</p>
+    </section>
+
+    <div class="ww-safe" id="safety">
+      <p class="sk">Kept safe, said plainly</p>
+      <ul>
+        <li><b>Your key, your wallet.</b> Take the key and have our copy shredded, or make the key on this device, under Security.</li>
+        <li><b>Counted to 18 places.</b> Every amount is a whole number of 10<sup>−18</sup> LUV. Rounding is for the screen only.</li>
+        <li><b>Quantum aware.</b> The LUV contract checks no signature, so there is nothing in it for a quantum computer to break. Your wallet key is secp256k1, a classical curve, as on all of Ethereum today, and we name it as that. <a href="faq.html#quantum">What that means, and the way forward</a>.</li>
+        <li><b>No trackers, no outside scripts.</b> Every file this page runs comes from this site.</li>
+      </ul>
+    </div>
   </div>
 </section>
 </main>
@@ -179,10 +221,12 @@
 </div>
 <div class="wmodal" id="sendmodal" role="dialog" aria-modal="true">
   <div class="modalcard"><h3>Send LUV</h3><div class="sub">wallet to wallet there is no fee: 1 LUV == 1 LUV</div>
-    <label>to<input id="send-to" placeholder="0x…" autocomplete="off" spellcheck="false"></label>
-    <label>amount, LUV<input id="send-amt" placeholder="1000000" inputmode="decimal"></label>
-    <div class="row"><button class="bigbtn" id="send-go" type="button">send</button><button class="btn" id="send-close" type="button">close</button></div>
-    <div class="taskmsg" id="send-msg"></div>
+    <label>to: an Ethereum receive address<input id="send-to" placeholder="0x…" list="send-saved" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="text"></label>
+    <datalist id="send-saved"></datalist>
+    <label class="keep"><input type="checkbox" id="send-keep"> Keep this address on this device for next time</label>
+    <label>amount, LUV (up to 18 decimal places, exact)<input id="send-amt" placeholder="1000000" inputmode="decimal" autocomplete="off"></label>
+    <div class="row"><button class="bigbtn" id="send-go" type="button">SEND</button><button class="btn" id="send-close" type="button">close</button><button class="btn" id="send-forget" type="button" hidden>forget kept addresses</button></div>
+    <div class="taskmsg" id="send-msg" role="status"></div>
   </div>
 </div>
 
@@ -194,8 +238,8 @@
 <script src="substrate/qrcode.js?v=1"></script>
 <script src="substrate/ethers.umd.min.js?v=6.13.4"></script>
 <script src="luvwallet.js?v=1"></script>
-<script src="substrate/luv-drip.js?v=4"></script>
-<script src="luv.app.js?v=53"></script>
+<script src="substrate/luv-drip.js?v=6"></script>
+<script src="luv.app.js?v=55"></script>
 <script src="app.js?v=5"></script>
 <script src="site.js?v=16"></script>
 </body>

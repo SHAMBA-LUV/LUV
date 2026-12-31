@@ -48,10 +48,34 @@
   let myWallet = null;
   let social = ['google', 'github'];
 
+  // The rewards desk is shown to the OVERLORD alone, recognised from the wallet already connected in this
+  // browser (never a prompt). Nobody else sees a link, a login or a hint of one; the desk itself still asks
+  // for a signature, and the server checks the contract's owner on the chain.
+  const OVERLORD = '0x10f7ee226b16bea7f365dc1edef159fc1957d169'; // bankon.eth
+  async function overlordLink() {
+    const a = $('desklink'); if (!a) return;
+    let is = String(myWallet || '').toLowerCase() === OVERLORD;
+    try { if (!is && window.ethereum) is = ((await window.ethereum.request({ method: 'eth_accounts' })) || []).some((x) => String(x).toLowerCase() === OVERLORD); } catch (e) { /* no wallet */ }
+    a.hidden = !is;
+  }
+
   // ── amounts ────────────────────────────────────────────────────────────────
   const WEI = 10n ** 18n;
   const big = (v) => { try { return BigInt(v || 0); } catch (e) { return 0n; } };
   const luv = (wei) => (big(wei) / WEI).toLocaleString('en-US');
+  // to the hundredth of a LUV, cut and never rounded up, from the whole number of wei (no float)
+  // The places shown are the participant's choice: whole → 2 → 6 → 18 → whole, by a press on any figure. Kept on this device.
+  const DP_KEY = 'luv.decimals.v1';
+  let dp = 2; try { const k = Number(localStorage.getItem(DP_KEY)); if ([0, 2, 6, 18].includes(k) && localStorage.getItem(DP_KEY) !== null) dp = k; } catch (e) { /* storage off */ }
+  const luv2 = (wei) => { const w = big(wei) < 0n ? 0n : big(wei); return (w / WEI).toLocaleString('en-US') + (dp ? '.' + (w % WEI).toString().padStart(18, '0').slice(0, dp) : ''); };
+  function setDp(n) {
+    dp = n; try { localStorage.setItem(DP_KEY, String(n)); } catch (e) { /* storage off */ }
+    document.documentElement.dataset.dp = String(n);
+    if (meter && meter.dp !== n) meter.setDp(n);
+    if (drip) paintDrip();
+  }
+  const nextDp = () => setDp(dp === 0 ? 2 : dp === 2 ? 6 : dp === 6 ? 18 : 0);
+  document.documentElement.dataset.dp = String(dp);
   function usd(wei, market) {
     if (!market || market.oneTrillionUsd == null) return '';
     const v = Number(big(wei) / WEI) / 1e12 * market.oneTrillionUsd;
@@ -118,6 +142,42 @@
     }
   }
 
+  // ── expressions and value ──────────────────────────────────────────────────
+  /** Light the tile for what just happened (DROPPED, SHARED): the act and its meaning, side by side. */
+  function express(id) { const t = $(id); if (!t) return; t.classList.add('lit'); setTimeout(() => t.classList.remove('lit'), 8000); }
+  let history = null; let heldWei = 0n;
+  /** The participant's own LUV (COLLECTED + in the wallet) at each minute's measured mid price. Display only: floats are fine for a line. */
+  function paintValue() {
+    const c = $('valchart'); if (!c || !drip) return;
+    const mine = Number((big(drip.accrued) + heldWei) / WEI);
+    const money = (v) => (v >= 1 ? '$' + v.toFixed(2) : v > 0 ? '$' + v.toPrecision(3) : '$0');
+    const now = market && market.priceUsd ? mine * market.priceUsd : null;
+    text('valnow', now === null ? '…' : mine === 0 ? 'priceless' : money(now));
+    const pts = history ? history.filter((p) => p && p[1] > 0) : [];
+    const w = c.clientWidth || 600, h = 72, r = window.devicePixelRatio || 1;
+    c.width = Math.round(w * r); c.height = Math.round(h * r);
+    const g = c.getContext('2d'); g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, w, h);
+    if (pts.length < 2) return;
+    const ys = pts.map((p) => p[1]); const lo = Math.min(...ys), hi = Math.max(...ys), span = hi - lo || hi || 1;
+    const t0 = pts[0][0], t1 = pts[pts.length - 1][0];
+    const X = (t) => 2 + (w - 4) * (t - t0) / (t1 - t0 || 1), Y = (v) => h - 6 - (h - 12) * (v - lo) / span;
+    g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(X(p[0]), Y(p[1])) : g.moveTo(X(p[0]), Y(p[1]))));
+    g.lineWidth = 2; g.strokeStyle = '#f5d689'; g.lineJoin = 'round'; g.stroke();
+    g.lineTo(X(t1), h); g.lineTo(X(t0), h); g.closePath();
+    const fill = g.createLinearGradient(0, 0, 0, h); fill.addColorStop(0, 'rgba(227,178,95,.28)'); fill.addColorStop(1, 'rgba(227,178,95,0)'); g.fillStyle = fill; g.fill();
+    g.beginPath(); g.arc(X(t1), Y(ys[ys.length - 1]), 3.5, 0, 6.2832); g.fillStyle = '#0ecb81'; g.fill();
+    const chg = (ys[ys.length - 1] / ys[0] - 1) * 100; const el = $('valchg');
+    if (el) { el.className = 'vd ' + (chg > 0 ? 'up' : chg < 0 ? 'down' : ''); el.textContent = (chg > 0 ? '+' : '') + chg.toFixed(2) + '% in ' + Math.round((t1 - t0) / 3600000) + ' h'; }
+  }
+  window.addEventListener('resize', paintValue);
+  // TAKE IT · OWN IT · USE IT · SHARE IT: each word opens the place where it is done
+  document.querySelectorAll('[data-goto]').forEach((b) => b.addEventListener('click', () => {
+    const tab = $(b.dataset.goto); if (tab) tab.click();
+    const to = $(b.dataset.focus); if (!to || to.hidden) { if (tab) tab.scrollIntoView({ block: 'start' }); return; }
+    if (!to.matches('button,a,input')) to.tabIndex = -1;
+    to.scrollIntoView({ block: 'center' }); to.focus({ preventScroll: true });
+  }));
+
   // ── the LUVdrip ────────────────────────────────────────────────────────────
   let meter = null;
   let drip = null; let gas = null; let market = null;
@@ -130,7 +190,7 @@
     unknown: 'The Ethereum network can’t be reached right now, so redeeming is unavailable for the moment.',
   };
   const ACTION_ERR = {
-    nothing_to_collect: 'Nothing to collect yet. Give it a moment.',
+    nothing_to_collect: 'Nothing to COLLECT yet. Give it a moment.',
     drip_paused: 'The LUVdrip is paused. Your balance is saved.',
     nothing_to_redeem: 'There isn’t enough to redeem yet.',
     no_drip: 'Sign in with Google or GitHub to start the drip.',
@@ -144,13 +204,28 @@
   };
   const why = (e) => ACTION_ERR[e && e.error] || (e && e.status === 429 ? 'Too many tries. Wait a few minutes.' : 'That didn’t go through. Your balance is saved; try again.');
 
-  function setAction(id, label, fn, disabled) {
+  function setAction(id, label, fn, disabled, kind) {
     const b = $(id); if (!b) return;
     b.hidden = !label;
+    b.classList.toggle('is-collect', kind === 'collect' || kind === 'collected');
+    b.classList.toggle('is-collected', kind === 'collected');
     if (!label) { b.onclick = null; return; }
     if (b.textContent !== label) b.textContent = label;
     b.disabled = !!disabled || busy;
     b.onclick = fn || null;
+  }
+  // COLLECT follows the meter: the same whole number of wei, shown to the same two places.
+  let liveCollect = null;            // { id, text(wei) → label, min } while a COLLECT button shows an amount
+  let collectedAt = 0;               // the button turns candle green for a while after a collection
+  const liveWei = () => (meter && meter.shownWei !== undefined ? meter.shownWei : big(drip && drip.collectable));
+  const collectKind = () => (Date.now() - collectedAt < 12000 ? 'collected' : 'collect');
+  function tickCollect() {
+    const c = liveCollect; if (!c) return;
+    const b = $(c.id); if (!b || b.hidden) return;
+    const w = liveWei(), label = c.text(w);
+    if (b.textContent !== label) b.textContent = label;
+    if (!busy) b.disabled = w < c.min;
+    const kind = collectKind(); b.classList.toggle('is-collected', kind === 'collected');
   }
 
   /** Choose the one main action, and say plainly when something isn't available. */
@@ -163,14 +238,14 @@
     const free = !!(gas && gas.sponsorActive);
     const canPay = !!window.ethereum;
 
-    text('accluv', luv(accrued)); text('accusd', usd(accrued, market));
+    text('accluv', luv2(accrued)); text('accusd', usd(accrued, market));
     const held = $('accheld');
     if (held) { held.hidden = big(d.heldWei) === 0n; held.textContent = luv(d.heldWei) + ' LUV is in a redeem that hasn’t confirmed yet. If it is never sent, it returns to your balance.'; }
 
     const mount = $('luvdripmeter');
     mount.hidden = !dripping;
     if (dripping) {
-      if (!meter && window.DVLuvDrip) meter = new window.DVLuvDrip.Drip({ mount }).start();
+      if (!meter && window.DVLuvDrip) { meter = new window.DVLuvDrip.Drip({ mount, dp }); meter.onTick = tickCollect; meter.onDp = setDp; meter.start(); }
       if (meter) meter.sync(d);
     } else if (meter) { meter.stop(); meter = null; mount.replaceChildren(); }
 
@@ -179,7 +254,7 @@
     else if (d.paused) { state = 'paused'; note = 'The LUVdrip is paused. Your balance is saved.'; }
     else if (!dripping) { state = 'none'; note = d.seasonOver ? 'The LUVdrip has ended. Your balance stays yours.' : 'No drip is running on this account. Signing in starts one. If you have another account with the same email, the drip runs there.'; }
     else if (d.seasonOver && d.full) { state = 'ended'; note = 'The LUVdrip has ended. Your balance stays yours.'; }
-    else if (d.full) { state = 'full'; note = 'Today’s ' + Number(d.dailyLuv).toLocaleString('en-US') + ' LUV is complete. Collect it to start the next.'; }
+    else if (d.full) { state = 'full'; note = 'Today’s ' + Number(d.dailyLuv).toLocaleString('en-US') + ' LUV is complete. COLLECT it to start the next.'; }
     else { state = 'flowing'; note = 'It keeps dripping when this page is closed.'; }
     if (d.seasonEndsAt && !d.seasonOver) note += ' The drip runs until ' + new Date(d.seasonEndsAt * 1000).toISOString().slice(0, 10) + '.';
     panel.dataset.view = state;
@@ -196,15 +271,20 @@
 
     // Collecting comes first when the day is complete (nothing drips until it is pressed).
     const canCollect = dripping && !d.paused && !d.seasonOver;
+    liveCollect = null;
+    const amountLabel = (w) => 'COLLECT ' + luv2(w) + ' LUV';
     if (state === 'full') {
-      setAction('dripmain', 'Collect and start the next million', collect);
+      setAction('dripmain', 'COLLECT ' + luv2(collectable) + ' LUV and start the next million', collect, false, collectKind());
       setAction('dripsecond', redeem ? redeemLabel : '', redeem);
     } else if (redeem) {
       setAction('dripmain', redeemLabel, redeem);
-      setAction('dripsecond', canCollect && collectable >= WEI ? 'Collect now and restart the 24 hours' : '', collect);
+      const now2 = liveWei();
+      setAction('dripsecond', canCollect && now2 >= WEI ? amountLabel(now2) + ' now and restart the 24 hours' : '', collect, false, collectKind());
+      if (canCollect && now2 >= WEI) liveCollect = { id: 'dripsecond', min: WEI, text: (w) => amountLabel(w) + ' now and restart the 24 hours' };
     } else if (canCollect) {
-      setAction('dripmain', 'Collect ' + luv(collectable) + ' LUV', collect, collectable < WEI);
-      setAction('dripsecond', '');
+      const now2 = liveWei();
+      setAction('dripmain', amountLabel(now2), collect, now2 < WEI, collectKind());
+      liveCollect = { id: 'dripmain', min: WEI, text: amountLabel };
     } else if ((state === 'wallet' || (state === 'none' && !d.seasonOver)) && social.length) {
       const p = social[0];
       setAction('dripmain', (state === 'wallet' ? 'Sign in with ' : 'Sign in again with ') + (PROVIDER_LABEL[p] || p), () => { location.href = '/auth/' + (social.includes(myProvider) ? myProvider : p); });
@@ -237,9 +317,10 @@
   }
 
   function collect() {
-    return act('Collecting…', async () => {
+    return act('COLLECTING…', async () => {
       const r = await post('/airdrop/drip/collect');
-      say('Collected ' + luv(r.collected) + ' LUV.' + (r.restarted ? ' The next million has started.' : ''), true);
+      collectedAt = Date.now(); express('x-drop');
+      say('COLLECTED ' + luv2(r.collected) + ' LUV.' + (r.restarted ? ' The next million has started.' : ''), true);
     });
   }
   function redeemFree() {
@@ -274,7 +355,7 @@
     if (!live) return;
     try {
       const d = await j('/airdrop/drip');
-      drip = d; tries = 0; lastOk = new Date();
+      d.receivedAt = Date.now(); drip = d; tries = 0; lastOk = new Date();
       conn('on', 'Connected');
     } catch (e) {
       if (e.status === 401) { sessionEnded(); return; }
@@ -288,12 +369,14 @@
     }
     // Prices, gas and the on-chain balance are extras: the drip shows without them.
     paintDrip();
-    const [g, m, s] = await Promise.allSettled([j('/airdrop/gas'), j('/market.json'), j('/airdrop/status')]);
+    const [g, m, s, hy] = await Promise.allSettled([j('/airdrop/gas'), j('/market.json'), j('/airdrop/status'), history ? Promise.resolve({ points: history }) : j('/market-history.json')]);
+    if (hy.status === 'fulfilled' && Array.isArray(hy.value.points)) history = hy.value.points;
     gas = g.status === 'fulfilled' ? g.value : null;
     if (m.status === 'fulfilled') market = m.value;
     if (s.status === 'fulfilled' && s.value.luvBalance !== null) {
-      text('holdluv', luv(s.value.luvBalance)); text('holdsub', usd(s.value.luvBalance, market));
+      heldWei = big(s.value.luvBalance); text('holdluv', luv(s.value.luvBalance)); text('holdsub', usd(s.value.luvBalance, market));
     } else if ($('holdluv').textContent === '…') text('holdluv', 'unavailable');
+    paintValue();
     if (live) { paintDrip(); next(EVERY); }
   }
   document.addEventListener('visibilitychange', () => {
@@ -369,7 +452,7 @@
         btn.disabled = true; msg.className = 'taskmsg'; msg.textContent = 'Sending…';
         try {
           await post('/airdrop/actions/submit', { action: a.name, proofUrl: input.value.trim() });
-          input.value = ''; msg.className = 'taskmsg ok'; msg.textContent = 'Sent. The reward joins your balance once it’s approved.';
+          input.value = ''; msg.className = 'taskmsg ok'; msg.textContent = 'Shared. Sharing is caring: the reward joins COLLECTED once it’s approved.'; express('x-share');
           renderSubs((await j('/airdrop/actions/mine')).submissions || []);
         } catch (err) {
           if (err.status === 401) { sessionEnded(); return; }
@@ -433,6 +516,8 @@
       return;
     }
     myProvider = me.provider || null; myWallet = me.walletAddress || null;
+    overlordLink();
+    const acc = $('accluv'); if (acc && !acc.dataset.dpReady) { acc.dataset.dpReady = '1'; acc.addEventListener('click', nextDp); acc.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); nextDp(); } }); }
     view('in');
     text('youprovider', PROVIDER_LABEL[me.provider] || me.provider || 'your account');
     text('youwallet', myWallet || 'being created…');
@@ -476,12 +561,31 @@
     if (!myWallet) return;
     try { await navigator.clipboard.writeText(myWallet); $('recv-copy').textContent = 'Copied'; setTimeout(() => { $('recv-copy').textContent = 'Copy'; }, 1500); } catch (e) { /* blocked */ }
   });
-  on('sendbtn', 'click', () => { const m = $('send-msg'); if (m) { m.className = 'taskmsg'; m.textContent = ''; } openW('sendmodal'); });
+  // Receive addresses the participant chose to keep, on this device only. An address is public; nothing else is kept.
+  const SAVED = 'luv.send.addresses.v1';
+  const savedList = () => { try { const l = JSON.parse(localStorage.getItem(SAVED) || '[]'); return Array.isArray(l) ? l.filter((a) => /^0x[0-9a-fA-F]{40}$/.test(a)).slice(0, 24) : []; } catch (e) { return []; } };
+  function paintSaved() {
+    const dl = $('send-saved'), forget = $('send-forget'), l = savedList(); if (!dl) return;
+    dl.replaceChildren(...l.map((a) => { const o = document.createElement('option'); o.value = a; return o; }));
+    if (forget) forget.hidden = !l.length;
+  }
+  /** The address as Ethereum writes it (EIP-55), or '' when it is not one. A wrong capital letter is a typing error caught here. */
+  function checked(to) {
+    if (!/^0x[0-9a-fA-F]{40}$/.test(to)) return '';
+    try { return window.ethers ? window.ethers.getAddress(/[A-F]/.test(to) && /[a-f]/.test(to.slice(2)) ? to : to.toLowerCase()) : to; } catch (e) { return ''; }
+  }
+  on('send-forget', 'click', () => { try { localStorage.removeItem(SAVED); } catch (e) { /* storage off */ } paintSaved(); });
+  on('sendbtn', 'click', () => {
+    const m = $('send-msg'); if (m) { m.className = 'taskmsg'; m.textContent = ''; }
+    paintSaved(); openW('sendmodal');
+    const to = $('send-to'); if (to) setTimeout(() => { to.focus(); to.select(); }, 30);   // the cursor goes to the 0x field
+  });
   on('send-go', 'click', async () => {
     const msg = $('send-msg'); const btn = $('send-go');
-    const to = ($('send-to').value || '').trim();
+    const to = checked(($('send-to').value || '').trim());
     const amt = ($('send-amt').value || '').trim();
-    if (!/^0x[0-9a-fA-F]{40}$/.test(to)) { msg.className = 'taskmsg'; msg.textContent = 'Enter a valid 0x… address.'; return; }
+    if (!to) { msg.className = 'taskmsg'; msg.textContent = 'Enter a valid 0x… address. If it has capital letters, one of them is wrong.'; $('send-to').focus(); return; }
+    if ($('send-keep') && $('send-keep').checked) { try { localStorage.setItem(SAVED, JSON.stringify([to].concat(savedList().filter((a) => a.toLowerCase() !== to.toLowerCase())))); } catch (e) { /* storage off */ } paintSaved(); }
     if (!/^[0-9][0-9,_\s]*(\.[0-9]+)?$/.test(amt)) { msg.className = 'taskmsg'; msg.textContent = 'Enter an amount in LUV.'; return; }
     btn.disabled = true; msg.className = 'taskmsg'; msg.textContent = 'Sending…';
     try {
@@ -491,8 +595,10 @@
         await ensureChain();
         const [from] = await window.ethereum.request({ method: 'eth_requestAccounts' });
         const clean = amt.replace(/[_,\s]/g, '');
-        if (clean.indexOf('.') >= 0) { msg.textContent = 'MetaMask sends whole LUV only.'; btn.disabled = false; return; }
-        const wei = (BigInt(clean) * (10n ** 18n)).toString(16);
+        // exact to the wei: the whole part and up to 18 decimals, as whole numbers (no float)
+        const [w, f = ''] = clean.split('.');
+        if (f.length > 18) { msg.textContent = 'LUV has 18 decimal places, no more.'; btn.disabled = false; return; }
+        const wei = (BigInt(w) * WEI + BigInt((f + '0'.repeat(18)).slice(0, 18))).toString(16);
         const data = '0xa9059cbb' + to.replace(/^0x/, '').toLowerCase().padStart(64, '0') + wei.padStart(64, '0');
         const tx = await window.ethereum.request({ method: 'eth_sendTransaction', params: [{ from, to: luvAddr, data }] });
         msg.className = 'taskmsg ok'; msg.textContent = 'Sent: ' + tx.slice(0, 12) + '…';

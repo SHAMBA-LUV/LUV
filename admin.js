@@ -278,7 +278,7 @@
           await transact({ title: 'Change the daily drip', label: 'daily drip set to ' + luv(v), rows: [['Per day', luv(t.perDay) + ' → ' + luv(v)]], warning: v === 0n ? 'Zero stops new drips. Balances stay as they are.' : 'Drips already running keep the amount they started with.', call: onDist('setDrip'), args: [session.token, v] });
         }), 'btn', !t.rail)),
         t.rail ? '' : el('p', { class: 'warnline' }, 'This contract has no drip rate, so the site uses its own figure of 1,000,000 LUV a day. Set up a new contract to change it here.'),
-        el('h2', {}, 'Awards'), el('p', { class: 'ww-note' }, 'Approved shares add to the same balance as the drip. One wallet can send ' + (settings.share_daily_total || 'any number of') + ' a day, all awards together. Each change is a transaction you sign.'), ...rows, ...newAward(t, max));
+        el('h2', {}, 'Awards'), el('p', { class: 'ww-note' }, 'Approved shares add to the same balance as the drip. One wallet can send ' + (settings.share_daily_total || 'any number of') + ' a day, all awards together. Each change is a transaction you sign.'), ...newAward(t, max), el('h2', {}, 'Running now'), ...rows);
     },
 
     async drip(pane) {
@@ -490,9 +490,25 @@
         warning: reward > max ? 'This is above the most one share can credit (' + luv(max) + '), so approvals will be refused until one of them changes.' : 'The name can’t be changed or deleted later. You can switch the award off.',
         call: onDist('setAction'), args: [n, session.token, reward, lim, secs, false, true] });
     }));
-    return [el('h2', {}, 'Add an award'), el('p', { class: 'ww-note' }, 'People see it in their wallet’s Share tab under this name, and send a link for you to review.'),
-      el('div', { class: 'award', id: 'newaward' }, el('label', {}, 'Name', name),
-        el('div', { class: 'fields' }, el('label', {}, 'Amount (LUV)', amount), el('label', {}, 'Times a day (0 = no limit)', limit), el('label', {}, 'Hours between', cool)), el('div', { class: 'checksrow' }, add))];
+    // A campaign is an award with a name people act on. Pick a start, change any figure, read the sentence, sign once.
+    const STARTS = [['Write a review', 100000000000n, 1, 24], ['Make a video', 500000000000n, 1, 24], ['Bring a friend', 50000000000n, 3, 0], ['Post a meme', 100000000000n, 3, 1], ['Answer a question', 10000000000n, 10, 0]];
+    const say = el('p', { class: 'campaign-say', role: 'status' });
+    const sentence = () => {
+      let r = 0n; try { r = toWei(amount.value); } catch (e) { /* being typed */ }
+      const n = name.value.trim() || 'this'; const lim = Number(limit.value) || 0; const h = Number(cool.value) || 0;
+      const total = BigInt(settings.share_daily_total || 0);
+      const most = lim ? r * BigInt(lim) : total ? r * total : 0n;
+      say.textContent = r === 0n ? 'Give the campaign a name and an amount.'
+        : 'Anyone who does “' + n + '” and sends the link gets ' + luv(r) + ' once you approve it' + (lim ? ', up to ' + lim + (lim === 1 ? ' time' : ' times') + ' a day' : '') + (h ? ', ' + h + ' h apart' : '') + '.'
+          + (most ? ' One wallet can earn at most ' + luv(most) + ' a day from it.' : '') + (r > max ? ' This is above the most one share can credit (' + luv(max) + ').' : '');
+    };
+    [name, amount, limit, cool].forEach((i) => i.addEventListener('input', sentence));
+    const starts = el('div', { class: 'campaign-starts' }, ...STARTS.map(([n, a, l, h]) => button(n, () => { name.value = n; amount.value = group(a); limit.value = String(l); cool.value = String(h); sentence(); name.focus(); }, 'btn')));
+    sentence();
+    return [el('h2', {}, 'Start a campaign'), el('p', { class: 'ww-note' }, 'Three steps: choose a start (or type your own), read the sentence, sign once. People see the campaign by this name in their wallet’s Share tab and send a link for you to approve in Review. Nothing is paid without your approval.'),
+      starts,
+      el('div', { class: 'award', id: 'newaward' }, el('label', {}, 'Name people will see', name),
+        el('div', { class: 'fields' }, el('label', {}, 'Amount (LUV)', amount), el('label', {}, 'Times a day (0 = no limit)', limit), el('label', {}, 'Hours between', cool)), say, el('div', { class: 'checksrow' }, add))];
   }
   async function applyTerms(t) {
     for (const [name, x] of Object.entries(TERMS)) {
@@ -555,19 +571,41 @@
     await refresh();
   }
 
-  $('signin').addEventListener('click', async (e) => {
-    const b = e.currentTarget; const say = (t) => { $('signinmsg').textContent = t; };
+  // ── recognition (the OVERLORD protocol) ────────────────────────────────────
+  // Nobody is offered a login. A wallet is recognised by what it is: the server reads the owner of
+  // the rewards contract from the chain and answers only that wallet with a message to sign. Every
+  // other wallet, and a browser with no wallet, is taken to its own LUVwallet.
+  const HOME = 'app.html';
+  let leaving = null;
+  function away(text) {
+    $('signin').hidden = true; $('signinmsg').textContent = text + ' Opening your LUVwallet…';
+    clearTimeout(leaving); leaving = setTimeout(() => location.replace(HOME), 1800);
+  }
+  /** `ask` true: the wallet may show its connect prompt. false: only a wallet already connected is looked at. */
+  async function recognise(ask) {
+    const b = $('signin'); const say = (t) => { $('signinmsg').textContent = t; };
+    if (!window.ethereum) { if (ask) away('No Ethereum wallet in this browser.'); return; }
     b.disabled = true;
     try {
-      const p = wallet(); say('Choose the owner account in your wallet…');
-      const [address] = await p.send('eth_requestAccounts', []);
-      const c = await api('challenge', { address }); say('Sign the message in your wallet…');
+      const p = wallet();
+      const [address] = await p.send(ask ? 'eth_requestAccounts' : 'eth_accounts', []);
+      if (!address) return;                       // nothing connected: the page waits, quietly
+      let c;
+      try { c = await api('challenge', { address }); } catch (err) {
+        if (err.api && err.api.error === 'not_owner') { away('This wallet is not the OVERLORD.'); return; }
+        throw err;
+      }
+      $('gatehead').textContent = 'OVERLORD recognised';
+      $('gatelead').textContent = short(address) + ' owns the rewards contract. Sign one message to open the desk.';
+      if (!ask) { b.textContent = 'Sign and open the desk'; return; }   // a signature is asked for only after a press
+      say('Sign the message in your wallet…');
       await api('verify', { nonce: c.nonce, signature: await (await p.getSigner(address)).signMessage(c.message) });
       say(''); await open();
     } catch (err) { if (!session) say(explain(err)); else notice(explain(err), 'bad'); } finally { b.disabled = false; }
-  });
+  }
+  $('signin').addEventListener('click', () => recognise(true));
   $('signout').addEventListener('click', () => run(null, async () => { await api('sign-out', {}); lock('Signed out.'); }));
   $('reload').addEventListener('click', (e) => run(e.currentTarget, async () => { notice(''); await refresh(); }));
 
-  open().catch((e) => { if (e.status === 401) return; if (session) { failed($('pane-overview'), e); return; } lock('The rewards server can’t be reached. Reload to try again.'); });
+  open().catch((e) => { if (e.status === 401) { recognise(false); return; } if (session) { failed($('pane-overview'), e); return; } lock('The rewards server can’t be reached. Reload to try again.'); });
 })();
