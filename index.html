@@ -37,7 +37,8 @@
 <link rel="apple-touch-icon" href="gfx/heart-512.png">
 <link rel="stylesheet" href="site.css?v=22">
 <link rel="stylesheet" href="/luvfoot.css?v=1">
-<style>.grid2.cards{grid-template-columns:minmax(0,1fr);gap:12px}@media (max-width:480px){.cards .depth>summary{min-height:141px;box-sizing:border-box}}</style>
+<style>.pcard .live{margin-left:auto;display:flex;gap:26px;text-align:right}.pcard .live small{display:block;color:var(--muted);font-size:.8rem}.pcard .live b{font-family:var(--serif);font-weight:500;font-size:1.25rem;color:var(--gold-2);font-variant-numeric:tabular-nums}.pcard[open] .live{display:none}.pcard .stat{grid-template-columns:repeat(4,1fr);max-width:none;margin:4px 0 16px}.pcard .stat .tiny{font-size:1.1rem;line-height:1.9;overflow-wrap:anywhere}@media (max-width:860px){.pcard>summary{flex-wrap:wrap}.pcard .stat{grid-template-columns:1fr 1fr}.pcard .body{padding-left:20px}.pcard>summary>span:nth-child(2){flex:1}.pcard:not([open])>summary .s{display:none}.pcard .live{flex:0 0 100%;box-sizing:border-box;padding-left:28px;margin:-10px 0 0;flex-direction:column;gap:0;line-height:1.35}.pcard .live>span{display:flex;justify-content:space-between;align-items:baseline}.pcard .live b{font-size:1.05rem}}
+.grid2.cards{grid-template-columns:minmax(0,1fr);gap:12px}@media (max-width:480px){.cards .depth>summary{min-height:141px;box-sizing:border-box}}</style>
 </head>
 <body>
 <nav class="nav"><div class="wrap">
@@ -141,7 +142,8 @@
     </details>
   </div></details>
 
-  <details class="depth"><summary><span class="jewel"></span><span><span class="t">The price of LUV</span><span class="s">created by the pair, expressed on Uniswap, measured every minute</span></span></summary><div class="body">
+  <details class="depth pcard"><summary><span class="jewel"></span><span><span class="t">The price of LUV</span><span class="s">created by the pair, expressed on Uniswap, measured every minute</span></span><span class="live"><span><small>1 trillion LUV</small> <b data-luv-1t>…</b></span><span><small>liquidity</small> <b data-luv-liq>…</b></span><span><small>marketcap</small> <b data-luv-mcap>…</b></span></span></summary><div class="body">
+    <div class="stat"><div><b data-luv-1t>…</b><span>1 trillion LUV, to buy on Uniswap</span></div><div><b data-luv-one class="tiny">…</b><span>1 LUV, at the pair's price</span></div><div><b data-luv-liq>…</b><span>liquidity: both sides of the pair</span></div><div><b data-luv-mcap>…</b><span>marketcap: burned supply excluded</span></div></div>
     <p>There is no listing price and no market maker. The LUV/WETH pair holds LUV on one side and ETH on the other, and the ratio of the two is the price. Every trade moves it. Our oracle reads the reserves directly from the chain, once a minute.</p>
     <details><summary>how it is engineered</summary>
       <p>The pool was seeded at the Uniswap V2 maximum, 2¹¹²−1 wei of LUV. The price is quoted as USD per trillion LUV because a trillion is the natural unit of a 111-quadrillion supply. ETH/USD is the median of two on-chain stablecoin pairs and one external mirror.</p>
