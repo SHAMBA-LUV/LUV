@@ -18,7 +18,8 @@
     "selftest:loyalty": "node test/loyalty-db.mjs",
     "selftest:rewards-e2e": "node test/rewards-e2e.mjs",
     "selftest:breakeven": "node test/breakeven-selftest.mjs",
-    "selftest:emotonomic": "node test/emotonomic-selftest.mjs"
+    "selftest:emotonomic": "node test/emotonomic-selftest.mjs",
+    "selftest:record": "node test/record-selftest.mjs"
   },
   "engines": {
     "node": ">=18"

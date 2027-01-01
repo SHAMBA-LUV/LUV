@@ -1,0 +1,22 @@
+// record-selftest.mjs: the wallet's own record, with the explorer stood in for. node test/record-selftest.mjs
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url); const R = require('../../luv.record.js').LUVRecord;
+let n = 0, bad = 0; const ok = (c, what) => { n++; if (!c) { bad++; console.log('not ok', what); } else console.log('ok', what); };
+const ME = '0x' + 'a'.repeat(40), YOU = '0x' + 'b'.repeat(40), TX = (c) => '0x' + c.repeat(64);
+const item = (from, to, value, block, log, tx, token) => ({ from: { hash: from }, to: { hash: to }, total: { value, decimals: '18' }, timestamp: '2026-12-15T10:00:00.000000Z', transaction_hash: tx, block_number: block, log_index: log, token: { address_hash: token || R.LUV } });
+ok(R.luvOf('1000000000000000000000000') === '1,000,000' && R.luvOf(1n) === '0.000000000000000001' && R.luvOf('1234500000000000000000') === '1,234.5' && R.luvOf(0n) === '0', 'wei to LUV is exact: a million, one wei, 1,234.5 and zero');
+ok(R.luvOf('111111111111111111111111111111111111') === '111,111,111,111,111,111.111111111111111111', 'the whole supply keeps every digit');
+let r = R.rowOf(item(YOU, ME.toUpperCase().replace('0X', '0x'), '5', 10, 2, TX('1')), ME);
+ok(r && r.dir === 'in' && r.other === YOU && r.wei === '5' && r.t === Date.parse('2026-12-15T10:00:00Z'), 'a transfer to this address is "in", whatever the letter case');
+ok(R.rowOf(item(ME, YOU, '7', 11, 0, TX('2')), ME).dir === 'out' && R.rowOf(item(ME, ME, '7', 11, 1, TX('3')), ME).dir === 'self', 'out, and to itself');
+ok(R.rowOf(item(YOU, YOU, '7', 11, 0, TX('2')), ME) === null, 'a transfer between two other addresses is not kept');
+ok(R.rowOf(item(YOU, ME, '7', 11, 0, TX('2'), '0x' + 'c'.repeat(40)), ME) === null, 'another token is not kept');
+ok(R.rowOf(item(YOU, ME, '1.5', 11, 0, TX('2')), ME) === null && R.rowOf(item(YOU, ME, '7', 11, 0, 'javascript:alert(1)'), ME) === null && R.rowOf({}, ME) === null, 'a malformed amount, a malformed hash and an empty row are refused');
+const a = [R.rowOf(item(YOU, ME, '5', 10, 2, TX('1')), ME)], b = [R.rowOf(item(ME, YOU, '7', 11, 0, TX('2')), ME), R.rowOf(item(YOU, ME, '5', 10, 2, TX('1')), ME)];
+const m = R.merge(a, b); ok(m.length === 2 && m[0].block === 11 && m[1].block === 10, 'merging keeps one row per transaction and log, newest first');
+let calls = []; const pages = [{ items: [item(YOU, ME, '5', 10, 2, TX('1'))], next_page_params: { block_number: 10, index: 2 } }, { items: [item(ME, YOU, '7', 9, 0, TX('2'))], next_page_params: null }];
+const got = await R.read(ME, async (url, init) => { calls.push([url, init]); return { ok: true, json: async () => pages[calls.length - 1] }; });
+ok(got.rows.length === 2 && got.whole === true && calls.length === 2, 'it follows the explorer\'s pages to the end');
+ok(calls[0][0].startsWith('https://eth.blockscout.com/api/v2/addresses/' + ME + '/token-transfers?') && calls[0][0].includes('token=' + R.LUV) && calls[1][0].includes('block_number=10&index=2') && calls[0][1].credentials === 'omit', 'it asks for this address and this token only, with no cookies');
+let threw = false; try { await R.read(ME, async () => ({ ok: false, status: 429 })); } catch (e) { threw = true; } ok(threw, 'a refusal from the explorer is an error, not an empty record');
+console.log(`\n${n - bad}/${n} passed`); process.exit(bad ? 1 : 0);

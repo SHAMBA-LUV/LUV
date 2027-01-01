@@ -238,6 +238,16 @@
       <li id="x-lock"><b>LOCKED</b><span>A lock is patience kept in public. <a href="liqlock.html">Read the liquidity lock’s state today</a>, from the chain.</span></li>
     </ul>
 
+    <section class="ww-record authed-only" id="record" aria-labelledby="recordhead" hidden>
+      <h2 id="recordhead">Your wallet’s record</h2>
+      <p class="ww-lead">Every LUV transfer in and out of your address, as Ethereum recorded it. This is public data, read here for your address alone and kept in this browser for your reference. We keep no copy.</p>
+      <ul class="reclist" id="recordlist"></ul>
+      <button class="ww-second" id="recordmore" type="button" hidden></button>
+      <p class="ww-note" id="recordnote" role="status"></p>
+      <p class="recacts"><button class="wact" id="recordupdate" type="button">Update</button> <button class="wact" id="recordsave" type="button" disabled>Save a copy</button> <button class="wact" id="recordforget" type="button" disabled>Forget here</button></p>
+      <p class="small">Your browser asks a public explorer, eth.blockscout.com, for this list; the explorer sees the address it is asked about. “Forget here” removes the copy in this browser. Nothing can remove the record from the chain.</p>
+    </section>
+
     <section class="ww-own" id="yours" aria-labelledby="yourshead">
       <h2 id="yourshead">This wallet is yours</h2>
       <p class="ww-lead">It was made for you, and it belongs to you: yours to keep, move, spend, give away or walk off with. We ask nothing back and need no permission from us.</p>
@@ -322,6 +332,7 @@
 <script src="luvwallet.js?v=3"></script>
 <script src="substrate/luv-drip.js?v=8"></script>
 <script src="luv.dapp.js?v=65"></script>
+<script src="luv.record.js?v=1"></script>
 <script src="dapp.js?v=6"></script>
 <script src="site.js?v=18"></script>
 </body>
