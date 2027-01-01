@@ -482,6 +482,13 @@ const CLAIM_GAS = 130000n; // typical ShambaLuvAirdrop.claim() gas (ecrecover + 
 // SSTORE + stat SSTOREs + the LUV transfer. This is what the PARTICIPANT pays when they send
 // the redeem themselves, and what the project pays per head when it sponsors one.
 const REDEEM_GAS = 125000n;
+
+// Public: what one redeem costs in gas on every chain LUV is on, open or not, read at most once an hour.
+// The page sets it against the live price of LUV (market.json) to show when a redeem pays for itself.
+const breakeven = require('../breakeven').make({ chains: () => chains.all(), redeemGas: REDEEM_GAS });
+router.get('/breakeven', async (req, res) => {
+  try { res.set('Cache-Control', 'public, max-age=300'); return res.json(await breakeven.get()); } catch (e) { return res.status(500).json({ error: 'unavailable' }); }
+});
 const CHAINLINK_ETH_USD = '0x5f4eC3Df9cbd43714FE2740f5E3616155c5b8419'; // mainnet ETH/USD
 let _gasCache = { t: 0, data: null };
 router.get('/gas', async (req, res) => {
