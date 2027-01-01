@@ -30,7 +30,7 @@ const last = (s) => s[s.length - 1];
   let w = world({}); let s = await w.run();
   ok(last(s)[1] === true && w.o.watched.length === 1 && w.o.watched[0].chain === 1, 'the plain button adds LUV on Ethereum, as before');
   ok(w.o.watched[0].asset.options.address === '0x2711111111683B8708cb9a48cBf36a51315F8254' && w.o.watched[0].asset.options.decimals === 18 && w.o.watched[0].asset.options.symbol === 'LUV', 'with the LUV address, symbol and 18 decimals');
-  ok(w.window.LUV_CHAINS.map((c) => c.id).join() === '1,56,1776,16661', 'four chains are listed: 1, 56, 1776, 16661');
+  ok(w.window.LUV_CHAINS.map((c) => c.id).join() === '1,8453,42161,10,137,56,43114,295,1776,16661', 'ten chains are listed');
 
   w = world({ known: [1, 1776] }); s = await w.run('injective');
   ok(last(s)[0] === 'LUV is in your wallet on Injective' && w.o.watched[0].chain === 1776, 'Injective: the wallet is switched, then LUV is added there');
@@ -38,6 +38,8 @@ const last = (s) => s[s.length - 1];
   ok(w.o.added && w.o.added[0].chainName === 'Injective' && w.o.added[0].nativeCurrency.symbol === 'INJ' && w.o.watched[0].chain === 1776, 'a wallet that does not know Injective is offered it first, then LUV is added there');
   w = world({}); s = await w.run('zerog');
   ok(w.o.added[0].chainId === '0x4115' && w.o.watched[0].chain === 16661, '0G Aristotle the same way (chain 16661)');
+  for (const [k, id, coin] of [['base', 8453, 'ETH'], ['arbitrum', 42161, 'ETH'], ['optimism', 10, 'ETH'], ['polygon', 137, 'POL'], ['avalanche', 43114, 'AVAX'], ['hedera', 295, 'HBAR']]) { w = world({}); s = await w.run(k);
+    ok(Number(w.o.added[0].chainId) === id && w.o.added[0].nativeCurrency.symbol === coin && /^https:/.test(w.o.added[0].rpcUrls[0]) && w.o.watched[0].chain === id, k + ': offered to the wallet with its coin, then LUV is added there'); }
   w = world({ chain: 56, known: [1, 56] }); s = await w.run('bnb');
   ok(!w.log.some((l) => l.startsWith('wallet_switch')) && w.o.watched[0].chain === 56, 'already on BNB Chain: no switch is asked, LUV is added');
 
@@ -51,11 +53,11 @@ const last = (s) => s[s.length - 1];
   ok(last(s)[0] === 'cancelled' && last(s)[1] === false, 'LUV refused in the wallet: said');
 
   w = world({ chain: 56, known: [1, 56] }); s = await w.run('all');
-  ok(w.o.watched.map((x) => x.chain).join() === '1,56,1776,16661', 'ALL: LUV is added on each of the four chains, each while the wallet is on that chain');
-  ok(last(s)[0] === 'LUV is in your wallet on all 4 chains' && last(s)[1] === true, 'and it says so');
+  ok(w.o.watched.map((x) => x.chain).join() === '1,8453,42161,10,137,56,43114,295,1776,16661', 'ALL: LUV is added on each of the ten chains, each while the wallet is on that chain');
+  ok(last(s)[0] === 'LUV is in your wallet on all 10 chains' && last(s)[1] === true, 'and it says so');
   ok(w.o.chain === 56, 'afterwards the wallet is back on the chain it started on');
   w = world({ known: [1, 56], refuseWatch: [1776] }); s = await w.run('all');
-  ok(w.o.watched.length === 4 && /added on Ethereum, BNB Chain, 0G Aristotle\. Not on Injective/.test(last(s)[0]) && w.o.chain === 1, 'ALL with one refused: the others are still added, and the one missed is named');
+  ok(w.o.watched.length === 10 && /added on Ethereum, Base, Arbitrum, Optimism, Polygon, BNB Chain, Avalanche, Hedera, 0G Aristotle\. Not on Injective/.test(last(s)[0]) && w.o.chain === 1, 'ALL with one refused: the others are still added, and the one missed is named');
   w = world({ known: [1], refuseSwitch: [56] }); s = await w.run('all');
   ok(/Not on BNB Chain/.test(last(s)[0]) && w.o.watched.every((x) => x.chain !== 1 || true) && !w.o.watched.some((x) => x.chain === 1 && w.o.watched.indexOf(x) > 0), 'ALL with a switch refused: that chain is skipped, never added on another chain in its name');
   w = world({ noWallet: true }); s = await w.run('all');

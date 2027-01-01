@@ -122,11 +122,17 @@
   //     request), connected first (a wallet opens no popup for a site it does not know), put on the chain
   //     (offered to the wallet when it does not know it), and only then asked to watch LUV. LUV is never
   //     added while the wallet is on a different chain than the one named. Every refusal is said on the button.
-  //     Read from each chain on 2026-12-31: the same address, symbol LUV, 18 decimals, on all four.
+  //     Read from each chain on 2027-01-01: the same address, symbol LUV, 18 decimals, on all ten.
   var LUV_ASSET = { type: "ERC20", options: { address: "0x2711111111683B8708cb9a48cBf36a51315F8254", symbol: "LUV", decimals: 18, image: "https://luv.pythai.net/gfx/luv-128.png" } };
   var LUV_CHAINS = [
     { key: "ethereum", id: 1, name: "Ethereum", coin: "ETH", rpc: "https://ethereum-rpc.publicnode.com", explorer: "https://etherscan.io" },
+    { key: "base", id: 8453, name: "Base", coin: "ETH", rpc: "https://mainnet.base.org", explorer: "https://basescan.org" },
+    { key: "arbitrum", id: 42161, name: "Arbitrum", coin: "ETH", rpc: "https://arb1.arbitrum.io/rpc", explorer: "https://arbiscan.io" },
+    { key: "optimism", id: 10, name: "Optimism", coin: "ETH", rpc: "https://mainnet.optimism.io", explorer: "https://optimistic.etherscan.io" },
+    { key: "polygon", id: 137, name: "Polygon", coin: "POL", rpc: "https://polygon-bor-rpc.publicnode.com", explorer: "https://polygonscan.com" },
     { key: "bnb", id: 56, name: "BNB Chain", coin: "BNB", rpc: "https://bsc-dataseed.binance.org", explorer: "https://bscscan.com" },
+    { key: "avalanche", id: 43114, name: "Avalanche", coin: "AVAX", rpc: "https://api.avax.network/ext/bc/C/rpc", explorer: "https://snowtrace.io" },
+    { key: "hedera", id: 295, name: "Hedera", coin: "HBAR", rpc: "https://mainnet.hashio.io/api", explorer: "https://hashscan.io/mainnet" },
     { key: "injective", id: 1776, name: "Injective", coin: "INJ", rpc: "https://sentry.evm-rpc.injective.network", explorer: "https://blockscout.injective.network" },
     { key: "zerog", id: 16661, name: "0G Aristotle", coin: "0G", rpc: "https://evmrpc.0g.ai", explorer: "https://chainscan.0g.ai" }
   ];
