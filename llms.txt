@@ -13,7 +13,10 @@
 ## Machine endpoints (same origin)
 - https://luv.pythai.net/market.json — live measurement: priceUsd, priceNative, oneTrillionUsd, marketCap, liquidity, reserves, ethUsd, chronos.block_number
 - https://luv.pythai.net/market-history.json — {v, points:[[t_ms, priceUsd, priceNative], ...]} minute series
-- https://luv.pythai.net/luv.live.json — launch state and every contract address
+- https://luv.pythai.net/luv.live.json — version, launch state and every contract address
+- https://luv.pythai.net/market-trades.json — the pair's own swap log; https://luv.pythai.net/market-holders.json — live balances of the top holders and the holder count
+- https://luv.pythai.net/airdrop/breakeven — what one redeem costs in gas on each chain LUV is on, in the chain's coin and USD, read hourly. Divide feeUsd by the price of LUV to get the balance at which a redeem pays for itself. Redeem is not open on any chain on 2027-01-01.
+- https://luv.pythai.net/airdrop/pulse — the ledger as counts only: participants, collectingNow, collected7d, shares24h, shares7d
 
 ## Trading guide for bots
 - Fee-on-transfer token: use V2 router methods that SupportingFeeOnTransferTokens, or the Universal Router. The Uniswap auto-router may say "no routes".

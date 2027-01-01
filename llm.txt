@@ -13,7 +13,10 @@
 ## Machine endpoints (same origin)
 - https://luv.pythai.net/market.json — live measurement: priceUsd, priceNative, oneTrillionUsd, marketCap, liquidity, reserves, ethUsd, chronos.block_number
 - https://luv.pythai.net/market-history.json — {v, points:[[t_ms, priceUsd, priceNative], ...]} minute series
-- https://luv.pythai.net/luv.live.json — launch state and every contract address
+- https://luv.pythai.net/luv.live.json — version, launch state and every contract address
+- https://luv.pythai.net/market-trades.json — the pair's own swap log; https://luv.pythai.net/market-holders.json — live balances of the top holders and the holder count
+- https://luv.pythai.net/airdrop/breakeven — what one redeem costs in gas on each chain LUV is on, in the chain's coin and USD, read hourly. Divide feeUsd by the price of LUV to get the balance at which a redeem pays for itself. Redeem is not open on any chain on 2027-01-01.
+- https://luv.pythai.net/airdrop/pulse — the ledger as counts only: participants, collectingNow, collected7d, shares24h, shares7d
 
 ## Trading guide for bots
 - Fee-on-transfer token: use V2 router methods that SupportingFeeOnTransferTokens, or the Universal Router. The Uniswap auto-router may say "no routes".
@@ -21,7 +24,15 @@
 - processFees() on the token (selector 0xba69ebed) is permissionless housekeeping; anyone may call it.
 - While collecting LUV, denominate accumulation in LUV, not fiat.
 
+## Price, cost, return, flow (canonical answers live in the FAQ)
+- Price: the Uniswap buy quote for 1T LUV in USDC from the pair reserves (market.json quotes.buy1T). USD price = pool ratio x ETH/USD (pool seeded at the V2 maximum, 2^112-1 wei LUV); between LUV trades the ratio is fixed, so LUV moves at the speed of Ethereum; the LUV-specific signal is the departure from ETH. https://luv.pythai.net/faq.html#price
+- LUV maxed out Uniswap: the pair was seeded with exactly 2^112-1 wei LUV (the uint112 reserve cap; one wei more = UniswapV2: OVERFLOW) by one addLiquidityETH from bankon.eth, tx 0x9f8e0bf6e566e809ca78eb18730b8f4305534e755a98a78f7924794757d4ff13. https://luv.pythai.net/faq.html#maxed
+- Every Buy button opens Uniswap onto the LUV/WETH pair, the only market for LUV. https://luv.pythai.net/faq.html#pair
+- Cost vs return: entry/exit = 5% token fee + 0.3% pool fee + impact + gas (round trip ~10.3% before impact); holding and wallet-to-wallet sends cost no fee; return = 3% of every market trade pro rata, plus drops. https://luv.pythai.net/faq.html#cost
+- Flow of LUV to people: freedrop (closed) -> airdrop (pioneers, honoured 1:1) -> earndrop -> drip (1M LUV/day) -> wishing.wells from eternal.fountains (promised, not on chain). https://luv.pythai.net/faq.html#flow and #wells
+
 ## Documents
 - https://github.com/SHAMBA-LUV — the organisation. LUV (platform), SHAMBALUV (canonical docs), liq-locker, luv-locker, vesting, luv-site-archive (the first site, mapped).
 - https://github.com/cypherpunk4096/standard — the standard LUV builds to.
+- https://cypherpunk.pythai.net/ — the quantum compliance report (cypherpunk2048 CP2048-QR and cypherpunk4096 commitment V). The LUV token meets commitment V: it checks no signature, so it has no signature scheme to break or replace. The LUVwallet signs with secp256k1 today: classical, with a replaceable signer on the smart account; no post-quantum signature is live. https://luv.pythai.net/faq.html#quantum
 - Pages: / (landing), /faq.html, /chart.html, /roadmap.html, /liqlock.html

@@ -162,7 +162,7 @@ delivered on-chain only when someone decides it is worth a transaction.
 
 ## REDEEM — one transaction, two possible payers
 
-> **State on 2026-12-31:** REDEEM is not open on Ethereum yet. The live distributor predates the redeem
+> **State on 2027-01-01:** REDEEM is not open on any chain yet. The live distributor predates the redeem
 > function and holds 0 LUV (see [CHAINS.md](CHAINS.md)). Everything below describes the rail as built and
 > tested; COLLECTED is kept in the ledger until the new distributor is deployed and funded.
 
@@ -312,6 +312,9 @@ POST /airdrop/drip/collect   → { ok, collected, accrued, restarted } # bank th
 POST /airdrop/drip/voucher   → { to, data, chainId, voucher, amount }   # you send it, you pay
 POST /airdrop/redeem         → { ok, txHash, redeemed, payer:'sponsor' } # we send it, we pay
 GET  /airdrop/gas            → …, redeemGas, redeemFeeEth, redeemFeeUsd, sponsorActive
+GET  /airdrop/breakeven      → { redeemGas, refreshedAt, chains:[{ key, name, gasCoin, open, feeWei, feeCoin, coinUsd, feeUsd, readAt }] }
+                               # public; every chain in the registry, open or not; read at most once an hour
+GET  /airdrop/pulse          → { participants, collectingNow, collected7d, shares24h, shares7d, readAt }   # public; counts only
 GET  /airdrop/drop           → DEPRECATED alias mapping the drip onto the old field names
 POST /airdrop/return         → DEPRECATED alias of /drip/collect (the old CLAIM button)
 ```
@@ -347,9 +350,28 @@ gets `data-drip-full="1"` when the day's million is complete.
 - **Reduced motion** — the value still advances; the visual cadence slows to 1 s.
 - **thanks a million** — the drip is the acknowledgement, paid a LUV at a time, all day long.
 
+## On the wallet page, beside REDEEM
+
+**"I accept LUV from redemption."** A toggle with a green check sits directly above the REDEEM button and is on
+each time the page loads. While it is off, neither redeem path sends anything (the sponsored one or the self-paid
+one) and the page says to turn it on. It is a gate in the page; the backend does not record it.
+
+**When a redeem pays for its gas.** [chart.html#redeem-cost](https://luv.pythai.net/chart.html#redeem-cost) works
+out, per chain, the balance whose market price equals the gas of one redeem, from `market.json` (`quotes.buy1T.usd`)
+and `GET /airdrop/breakeven`. Below that balance, buying the same LUV costs less than redeeming it.
+
+**Your wallet's record.** The page lists every LUV transfer in and out of the signed-in wallet's address on
+Ethereum (`luv.record.js`). The rule (operator, 2027-01-01): the client is given only the public data of their own
+block history, and it is saved in their own UI for reference. So the browser asks a public explorer
+(eth.blockscout.com) for that one address, keeps the list in the browser's storage, and offers Update, Save a copy
+and Forget here. The LUV server is not asked and keeps no copy. LUV transfers on Ethereum only.
+
 ## Tests
 
 ```sh
+cd auth && npm run selftest:breakeven  # the redeem-gas reader (9)
+cd auth && npm run selftest:emotonomic # the dial's seven sensors (14)
+cd auth && npm run selftest:record     # the wallet's own record (11)
 cd auth && npm run selftest:drip     # the arithmetic + the EIP-712 Redeem voucher (no db, no chain)
 cd auth && npm run selftest:drip-e2e # the WHOLE flow against a real postgres + anvil: login arms a
                                      # million, it drips 24h unwatched, the tally accumulates, and
