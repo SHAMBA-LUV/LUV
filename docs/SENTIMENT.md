@@ -130,6 +130,8 @@ Following the composite design lessons, we specify a seven-component LUV sentime
 6. **Holder growth and retention** — net new holders and the fraction not reducing balances (revealed; the "hold LUV" signal that the reflection mechanism structurally rewards).
 7. **Reciprocity health** — median eROI drift (ledger-native).
 
+**As built (dial 2.0, 2027-01-01).** The dial on the [chart page](https://luv.pythai.net/chart.html) reads seven sensors: momentum and the 24-hour change, both in LUV/ETH and not in dollars (between LUV trades the dollar price is ETH's price rescaled); depth; flow, the buy share of traded dollars over the nearest window holding three trades; activity, the time since the last trade; attention, the share of LUVdrip participants collecting now, from the ledger's counts; and the holder count. A sensor with fewer than three acts behind it is shown with what it read and left out of the mean, which is this paper's answer to the thin-market objection in Section VI. Not built: normalization against each sensor's own history, gesture velocity, holder retention, reciprocity health, and sentiment.shift.
+
 Components 1–3 are implementable today from the existing minute-sampled market mirror; 4–7 await the Phase-3 attention rail. We label the composite *proposed*: its weights are undetermined, and Section VII explains why they should be estimated against outcomes rather than asserted.
 
 ---

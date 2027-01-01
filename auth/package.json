@@ -17,7 +17,8 @@
     "selftest:chains-e2e": "node test/chains-e2e.mjs",
     "selftest:loyalty": "node test/loyalty-db.mjs",
     "selftest:rewards-e2e": "node test/rewards-e2e.mjs",
-    "selftest:breakeven": "node test/breakeven-selftest.mjs"
+    "selftest:breakeven": "node test/breakeven-selftest.mjs",
+    "selftest:emotonomic": "node test/emotonomic-selftest.mjs"
   },
   "engines": {
     "node": ">=18"

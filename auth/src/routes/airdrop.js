@@ -486,6 +486,23 @@ const REDEEM_GAS = 125000n;
 // Public: what one redeem costs in gas on every chain LUV is on, open or not, read at most once an hour.
 // The page sets it against the live price of LUV (market.json) to show when a redeem pays for itself.
 const breakeven = require('../breakeven').make({ chains: () => chains.all(), redeemGas: REDEEM_GAS });
+// Public: the ledger's pulse, as counts only (no identity, no amount). The emotonomic dial's attention sensor.
+let _pulse = { t: 0, data: null };
+router.get('/pulse', async (req, res) => {
+  try {
+    if (!_pulse.data || Date.now() - _pulse.t > 5 * 60 * 1000) {
+      const d = (await db.query(`SELECT COUNT(*)::int AS participants,
+          COUNT(*) FILTER (WHERE window_ends_at > now())::int AS collecting_now,
+          COUNT(*) FILTER (WHERE settled_at > now() - interval '7 days')::int AS collected_7d FROM drip_state`)).rows[0];
+      const a = (await db.query(`SELECT COUNT(*) FILTER (WHERE created_at > now() - interval '1 day')::int AS d1,
+          COUNT(*) FILTER (WHERE created_at > now() - interval '7 days')::int AS d7
+          FROM action_submissions WHERE status IN ('credited','approved','paid')`)).rows[0];
+      _pulse = { t: Date.now(), data: { participants: d.participants, collectingNow: d.collecting_now, collected7d: d.collected_7d, shares24h: a.d1, shares7d: a.d7, readAt: new Date().toISOString() } };
+    }
+    res.set('Cache-Control', 'public, max-age=300'); return res.json(_pulse.data);
+  } catch (e) { return res.status(500).json({ error: 'unavailable' }); }
+});
+
 router.get('/breakeven', async (req, res) => {
   try { res.set('Cache-Control', 'public, max-age=300'); return res.json(await breakeven.get()); } catch (e) { return res.status(500).json({ error: 'unavailable' }); }
 });
