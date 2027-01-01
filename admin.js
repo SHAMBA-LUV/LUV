@@ -290,7 +290,7 @@
       const endDay = v.drip_season_end ? new Date(v.drip_season_end * 1000).toISOString().slice(0, 10) : '';
       const end = el('input', { type: 'date', value: endDay });
       const read = {
-        drip_enabled: (i) => i.checked, sponsor_enabled: (i) => i.checked, share_auto_approve: (i) => i.checked, share_daily_login: (i) => i.checked,
+        drip_enabled: (i) => i.checked, loyalty_enabled: (i) => i.checked, sponsor_enabled: (i) => i.checked, share_auto_approve: (i) => i.checked, share_daily_login: (i) => i.checked,
         // the last day counts in full, in UTC; an untouched date is not a change
         drip_season_end: (i) => (i.value === endDay ? v.drip_season_end : i.value ? Date.parse(i.value + 'T23:59:59Z') / 1000 : 0),
       };
@@ -317,6 +317,11 @@
         row('drip_enabled', 'Drip on', 'Off stops new drips and collecting. Balances are kept.', tick('drip_enabled')),
         row('drip_season_end', 'Last day', 'Leave empty for no end date. Days are counted in UTC.', end),
         row('drip_min_redeem_luv', 'Smallest redeem', 'People can redeem from this balance up.', num('drip_min_redeem_luv'), 'LUV'),
+        el('h2', {}, 'LOYALTY'),
+        row('loyalty_enabled', 'LOYALTY on', 'Off: no new reward and every drip runs one day. People already loyal keep what they were given.', tick('loyalty_enabled')),
+        row('loyalty_after_days', 'Loyal after', 'Days of drip a person must have collected, counted in LUV at the daily amount.', num('loyalty_after_days'), 'days'),
+        row('loyalty_bonus_luv', 'Reward', 'Credited once, when a person becomes loyal. 0 is no reward.', num('loyalty_bonus_luv'), 'LUV'),
+        row('loyalty_window_days', 'A loyal drip runs', 'One sign-in keeps a loyal person’s drip running this long.', num('loyalty_window_days'), 'days'),
         el('h2', {}, 'Paying the gas for people'),
         row('sponsor_enabled', 'Pay redeem gas', 'The site’s gas wallet pays so redeeming is free.', tick('sponsor_enabled')),
         row('sponsor_max_gwei', 'Gas ceiling', 'Above this price the site waits instead of sending.', num('sponsor_max_gwei'), 'gwei'),
