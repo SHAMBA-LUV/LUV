@@ -247,7 +247,7 @@
   // 5. depth meter — how deep the reader has gone (count of open details), for the small readout if present
   const meter = document.querySelector("[data-depth-meter]");
   if (meter) {
-    const update = () => { const n = document.querySelectorAll("details[open]").length; meter.textContent = n === 0 ? "the face" : n < 4 ? "into the movement" : "at the jewels"; };
+    const update = () => { const n = document.querySelectorAll("details[open]").length; meter.textContent = n === 0 ? "the face" : n < 4 ? "into the LUV" : "at the jewels"; };
     document.addEventListener("toggle", update, true); update();
   }
 })();
