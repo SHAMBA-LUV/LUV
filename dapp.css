@@ -219,3 +219,13 @@ a.ww-out{text-decoration:none;display:inline-flex;align-items:center}
 .verbsay{margin:0 0 4px;color:var(--ink-2);font-size:.92rem;min-height:2.8em}
 .verbsay.kill{color:#ffb3b3}
 .bigbtn.kill{background:#8a1616;border-color:#ff3b3b;color:#fff}
+
+/* the acceptance beside REDEEM: a green check, on by default */
+.ww-accept{display:flex;align-items:center;gap:10px;margin:10px 0 2px;font-size:.95rem;cursor:pointer;min-height:44px;user-select:none}
+.ww-accept input{position:absolute;opacity:0;width:1px;height:1px}
+.ww-check{flex:none;width:24px;height:24px;border-radius:50%;border:2px solid currentColor;opacity:.55;display:grid;place-items:center;transition:background .15s,border-color .15s,opacity .15s}
+.ww-check::after{content:"";width:6px;height:11px;border:solid transparent;border-width:0 2.5px 2.5px 0;transform:translateY(-1px) rotate(45deg)}
+.ww-accept input:checked+.ww-check{background:#1f9d55;border-color:#1f9d55;opacity:1}
+.ww-accept input:checked+.ww-check::after{border-color:#fff}
+.ww-accept input:focus-visible+.ww-check{outline:2px solid #7ee2a8;outline-offset:3px}
+@media (prefers-reduced-motion:reduce){.ww-check{transition:none}}

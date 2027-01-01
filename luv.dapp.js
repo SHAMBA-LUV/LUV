@@ -597,7 +597,14 @@
       } catch (e2) { return false; }
     }
   }
+  // "I accept LUV from redemption": on by default, beside the REDEEM button. A redeem is sent only while it is on.
+  function accepts() {
+    const a = $('redeemaccept'); if (!a || a.checked) return true;
+    say('Turn on “I accept LUV from redemption” to redeem.'); try { a.focus(); } catch (e) { /* not focusable */ }
+    return false;
+  }
   function redeemFree() {
+    if (!accepts()) return;
     return act('Sending your LUV. This can take a minute…', async () => {
       const c = chosenChain();
       const r = await post('/airdrop/redeem', c ? { chain: c.key } : {});
@@ -606,6 +613,7 @@
     });
   }
   function redeemSelf() {
+    if (!accepts()) return;
     return act('Open your Ethereum wallet to confirm…', async () => {
       const c = chosenChain();
       const [from] = await eth().request({ method: 'eth_requestAccounts' });
