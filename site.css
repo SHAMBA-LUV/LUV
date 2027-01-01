@@ -284,7 +284,7 @@ h1 [data-luv-tick].up{color:var(--verified)} h1 [data-luv-tick].dn{color:#ff7b9c
 .step::before{content:"";width:20px;height:20px;box-sizing:border-box;border:2px dashed var(--muted);border-radius:50%;flex:none}
 .step.done{color:var(--verified);font-weight:700}
 .step.done::before{content:"✓";display:grid;place-items:center;border:0;background:var(--verified);color:#062;font-weight:800;font-size:.8rem}
-.steps small{display:block;color:var(--ink-2);margin:3px 0 0 28px}
+.stepgrid small{display:block;color:var(--ink-2);margin:3px 0 0 28px}
 /* phones: link rows and full addresses wrap instead of running off the side */
 code{overflow-wrap:anywhere}
-@media (max-width:640px){.acts li{display:block}.acts li>.k{display:inline-block;margin-right:8px}.steps td,.steps th{padding:8px 5px}.steps small{margin-left:0}}
+@media (max-width:640px){.acts li{display:block}.acts li>.k{display:inline-block;margin-right:8px}.stepgrid td,.stepgrid th{padding:8px 5px}.stepgrid small{margin-left:0}}
