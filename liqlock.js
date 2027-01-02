@@ -71,6 +71,8 @@ const TRAIL = [
     hash: "0xc2c3c73d2bfa216807e900abb17eff4a98808b45768cf11f23e829e52a10390d", block: 25827873 },
   { label: "maturity — both locks matured 2026-11-22 (21:21 and 21:57 UTC), by plan: a live test of redemption and/or continuation",
     hash: null, block: null },
+  { label: "lock #1 extended to 15 January 2027, 00:00 UTC, with every pool token still inside",
+    hash: "0xe291637258436e44f0d16cb5422f98908c7effa9146c4f9c0e1fa7f56e64a044", block: 26763837 },
 ];
 
 const $ = (id) => document.getElementById(id);
