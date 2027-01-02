@@ -212,19 +212,33 @@ rewards), periodically or on demand:
 
 ```sh
 node src/actions/dripctl.js candidates            # who holds a redeemable tally
-node src/actions/dripctl.js sponsor all [limit]   # everyone — one redeemBatch per 100
+node src/actions/dripctl.js sponsor all [limit]   # everyone — one redeemBatch per 75
 node src/actions/dripctl.js sponsor github:123 google:456   # a chosen set
 node src/actions/dripctl.js status [identity]     # the ledger, or one participant's meter
 node src/actions/dripctl.js reconcile
 node src/actions/dripctl.js import-legacy [--dry] # fold pre-drip 'accrued' rows in, at 1M/day
 ```
 
-`redeemBatch` settles up to 200 participants in one transaction and **skips** (never reverts on)
+`redeemBatch` settles up to 75 participants in one Ethereum transaction (the contract takes 200; the gas limit does not) and **skips** (never reverts on)
 stale, expired or already-redeemed entries, so one bad voucher cannot wedge a sponsorship run.
 Guardrails mirror the sponsored-claim path: `SPONSOR_MAX_GWEI` ceiling + relayer balance (`--force`
 overrides the ceiling deliberately). A standing periodic pass is available but **off by default**
 (`DRIP_SPONSOR_AUTO_INTERVAL_MS=0`) — sponsorship is a decision the operator makes, not a silent
 spend that starts by itself.
+
+## Who a redeem is for
+
+The participant chooses, and the page (`luv.ride.js`) shows the gas of each choice before anything is pressed:
+
+- **Just me**, the default: `redeemWithSignature`.
+- **Friends, straight to their wallets:** `redeemAndShare`. Each friend adds gas.
+- **A circle of friends:** `redeemToCircle`. The gas is the same for any number of friends; each collects their share later.
+- **Rides on the LUVbus**, off until switched on: the same transaction also carries the redeems of participants who asked
+  for a ride (`multicall` with `redeemBatch`). The driver pays their gas; each rider's LUV goes to the rider's own wallet.
+
+Driver and rider opt in separately. A friend's or circle's redeem can only be sent by the wallet the voucher names. The
+choice appears only where the chain's LUVdrop can do it (`group.open` in `GET /airdrop/drip`). Measured gas is in
+luv.contract.builder, `contracts/luvdrop/docs/LuvCircles.md`. End-to-end test: `auth/test/ride-e2e.mjs`.
 
 ## The reward amount is a VARIABLE — on-chain, retunable live
 
@@ -297,7 +311,10 @@ and single-use `redemptionId`s. **Set a per-day budget before funding the distri
 | `DRIP_MIN_REDEEM_LUV` | `1000000` | never spend a transaction on less |
 | `DRIP_VOUCHER_TTL_SECONDS` | `21600` | how long a redemption voucher stays sendable |
 | `DRIP_SPONSOR` | `true` | may the project sponsor gas at all |
-| `DRIP_SPONSOR_BATCH_SIZE` | `100` | participants per sponsored transaction (≤200) |
+| `DRIP_SPONSOR_BATCH_SIZE` | `75` | participants per sponsored transaction (Ethereum's 16,777,216 gas a transaction does not hold 100 first redeems) |
+| `LUVBUS_RIDE_SEATS` | `10` | the most riders one participant's redeem can carry |
+| `LUVBUS_RIDE_TTL_SECONDS` | `900` | how long a boarded voucher waits for its driver |
+| `LUV_CIRCLES_ADDRESS` | `0x2742…8d79` | LuvCircles; used only when the chain says it belongs to our LUVdrop |
 | `DRIP_SPONSOR_AUTO_INTERVAL_MS` | `0` (off) | standing periodic sponsored pass |
 | `DRIP_RECONCILE_INTERVAL_MS` | `60000` | how often pending vouchers are checked on-chain |
 
@@ -311,7 +328,9 @@ GET  /airdrop/drip           → { dailyLuv, dailyWei, nextDailyWei, perSecond, 
 POST /airdrop/drip/collect   → { ok, collected, accrued, restarted } # bank the flow, restart the clock
 POST /airdrop/drip/voucher   → { to, data, chainId, voucher, amount }   # you send it, you pay
 POST /airdrop/redeem         → { ok, txHash, redeemed, payer:'sponsor' } # we send it, we pay
-GET  /airdrop/gas            → …, redeemGas, redeemFeeEth, redeemFeeUsd, sponsorActive
+POST /airdrop/ride {want}     → { ok, wanted }          # ask for a ride on the LUVbus, or stop asking
+POST /airdrop/bus/board {seats} → { ok, riders:[voucher] } # the driver, holding a live voucher, fills the seats offered
+GET  /airdrop/gas            → …, gasNowWei, redeemGas, redeemFeeEth, redeemFeeUsd, sponsorActive
 GET  /airdrop/breakeven      → { redeemGas, refreshedAt, chains:[{ key, name, gasCoin, open, feeWei, feeCoin, coinUsd, feeUsd, readAt }] }
                                # public; every chain in the registry, open or not; read at most once an hour
 GET  /airdrop/pulse          → { participants, collectingNow, collected7d, shares24h, shares7d, readAt }   # public; counts only

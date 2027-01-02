@@ -272,6 +272,23 @@ router.post('/drip/voucher', writeLimiter, requireAuth, async (req, res) => {
   }
 });
 
+// Signed in: ask for a ride on the LUVbus, or stop asking. Someone else's redeem may then carry this one; the LUV
+// goes to this participant's own wallet either way.
+router.post('/ride', writeLimiter, requireAuth, async (req, res) => {
+  try {
+    const r = await drip.wantRide(req.identity.identityKey, !!(req.body && req.body.want === true));
+    res.status(r.error ? 400 : 200).json(r);
+  } catch (err) { console.error('[airdrop] ride error:', err.message); res.status(500).json({ error: 'ride_failed' }); } // eslint-disable-line no-console
+});
+
+// Signed in, holding a live voucher: fill the seats this participant offers. They pay the gas of every rider.
+router.post('/bus/board', writeLimiter, requireAuth, async (req, res) => {
+  try {
+    const r = await drip.boardRiders(req.identity.identityKey, req.body && req.body.seats);
+    res.status(r.error === 'redeem_not_open' ? 503 : r.error ? 400 : 200).json(r);
+  } catch (err) { console.error('[airdrop] board error:', err.message); res.status(500).json({ error: 'board_failed' }); } // eslint-disable-line no-console
+});
+
 // Signed in: SPONSORED REDEEM — the project sends the same voucher and pays the gas, so the
 // participant needs no ETH at all. Subject to sponsorship being on, the gas ceiling, and the
 // relayer's tank; any guard failing returns 503 and the dashboard falls back to self-paid.
@@ -481,7 +498,9 @@ const CLAIM_GAS = 130000n; // typical ShambaLuvAirdrop.claim() gas (ecrecover + 
 // Typical IncentiveDistributor.redeemWithSignature() gas: ecrecover + the redemptionId replay
 // SSTORE + stat SSTOREs + the LUV transfer. This is what the PARTICIPANT pays when they send
 // the redeem themselves, and what the project pays per head when it sponsors one.
-const REDEEM_GAS = 125000n;
+// Measured on a fork of Ethereum with the real LUV, 2027-01-02: 192,468 for a participant who has redeemed before,
+// 279,987 for a first redeem (their counters are written for the first time).
+const REDEEM_GAS = 193000n;
 
 // Public: what one redeem costs in gas on every chain LUV is on, open or not, read at most once an hour.
 // The page sets it against the live price of LUV (market.json) to show when a redeem pays for itself.
@@ -550,7 +569,8 @@ router.get('/gas', async (req, res) => {
     const sponsorActive = (await drip.sponsorBlock(set)) === null;
     const payload = {
       chain: chains.home().key, chainId: chains.home().chainId, gasCoin: chains.home().gasCoin,
-      gasPriceWei: gasPrice.toString(),
+      gasPriceWei: gasPrice.toString(),             // the most a transaction may pay
+      gasNowWei: (fee.gasPrice || gasPrice).toString(), // what one pays at this moment: the figure to compare choices with
       gwei: Math.round(gwei * 1000) / 1000,
       claimGas: Number(CLAIM_GAS),
       claimFeeWei: feeWei.toString(),

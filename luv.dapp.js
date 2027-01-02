@@ -356,7 +356,8 @@
     const picked = chainList.find((c) => c.key === redeemKey && c.enabled && !c.home) || null;
     const rc = picked || homeChain;
     const onChain = picked ? (d.redeemOn || []).find((o) => o.key === picked.key) || {} : null;
-    const gas = picked ? (gasBy[picked.key] || null) : homeGas;     // this chain's gas, in its own coin
+    const ownFee = !picked && window.LUVRide ? window.LUVRide.fee(homeGas, d) : null;
+    const gas = picked ? (gasBy[picked.key] || null) : ownFee ? { ...homeGas, ...ownFee } : homeGas;     // this chain's gas, in its own coin
     const redeemState = picked ? (onChain.state || 'unknown') : d.redeemState;
     const ready = redeemState === 'ready';                                  // enough for the project to pay the gas
     const selfReady = (picked ? onChain.selfState : (d.selfRedeemState || d.redeemState)) === 'ready';   // paying your own gas: any time, from one LUV
@@ -391,9 +392,14 @@
     text('dropmsg', note);
 
     // Redeeming: the project pays when it can; otherwise a connected wallet pays its own gas.
-    const redeem = ready && free ? redeemFree : selfReady && canPay ? redeemSelf : null;
-    const redeemLabel = 'Redeem ' + luv(accrued) + ' LUV' + (redeem === redeemFree ? ', gas paid for you' : '');
-    const selfPays = redeem === redeemSelf;
+    // Who it is for is the participant's choice (luv.ride.js). Friends and riders are carried by the participant's own
+    // transaction, so choosing them always means paying the gas oneself.
+    const ride = window.LUVRide;
+    if (ride) ride.paint({ drip: d, gas: homeGas, home: !picked, canPay, free: ready && free, selfReady, accrued });
+    const plan = ride && !picked ? ride.plan() : null;
+    const redeem = plan ? (selfReady && canPay && plan.ready ? redeemPlan : null) : ready && free ? redeemFree : selfReady && canPay ? redeemSelf : null;
+    const redeemLabel = plan ? plan.label(luv(accrued)) : 'Redeem ' + luv(accrued) + ' LUV' + (redeem === redeemFree ? ', gas paid for you' : '');
+    const selfPays = redeem === redeemSelf || redeem === redeemPlan;
     // REDEEM is possible at any time, and not recommended until the LUV received is worth far more than
     // the gas of the transaction. Both sides are measured here; "far more" is ten times.
     const FAR = 10;
@@ -418,7 +424,8 @@
     paintChains(chainList, rc, openOn);
     const adv = $('redeemadvice'); if (adv) adv.dataset.advised = !railOpen || advised === null ? '' : advised ? 'yes' : 'no';
     let reason = '';
-    if (selfReady && !redeem) reason = 'To redeem now you pay the gas yourself: open this page in a browser with an Ethereum wallet.' + (redeemState === 'below_minimum' ? ' We pay the gas from ' + luv(d.minRedeemWei) + ' LUV.' : '');
+    if (plan) reason = plan.why;
+    else if (selfReady && !redeem) reason = 'To redeem now you pay the gas yourself: open this page in a browser with an Ethereum wallet.' + (redeemState === 'below_minimum' ? ' We pay the gas from ' + luv(d.minRedeemWei) + ' LUV.' : '');
     else if (selfPays) reason = 'You pay the ' + rc.name + ' gas' + (gas && gas.redeemFeeEth ? ', about ' + Number(gas.redeemFeeEth).toFixed(6) + ' ' + rc.gasCoin + (gas.redeemFeeUsd != null ? ' ($' + gas.redeemFeeUsd.toFixed(2) + ')' : '') : '') + '.';
     else if (redeemState === 'below_minimum' && !selfReady) reason = 'You can redeem to your wallet from one LUV.';
     else reason = REDEEM_WHY[redeemState] || '';
@@ -445,6 +452,7 @@
       const now2 = liveWei();
       setAction('dripmain', amountLabel(now2), collect, now2 < WEI, collectKind());
       liveCollect = { id: 'dripmain', min: WEI, text: amountLabel };
+      setAction('dripsecond', '');
     } else if ((state === 'wallet' || (state === 'none' && !d.seasonOver)) && social.length) {
       const p = social[0];
       setAction('dripmain', (state === 'wallet' ? 'Sign in with ' : 'Sign in again with ') + (PROVIDER_LABEL[p] || p), () => { location.href = '/auth/' + (social.includes(myProvider) ? myProvider : p); });
@@ -627,6 +635,18 @@
       sayTx(luv(v.amount) + ' LUV is on its way' + (c ? ' on ' + c.name : ' to your wallet') + '.', hash, c);
     });
   }
+
+  /** A redeem for friends, for a circle, or with riders: the participant's own transaction, and its exact gas said first. */
+  function redeemPlan() {
+    if (!accepts()) return;
+    return act('Open your Ethereum wallet to confirm…', async () => {
+      const [from] = await eth().request({ method: 'eth_requestAccounts' });
+      if (!(await ensureChain())) { say('Switch your wallet to Ethereum mainnet, then try again.'); return; }
+      const sent = await window.LUVRide.send({ from, eth: eth(), post, say, chainId: cfg.chainId });
+      if (sent) sayTx(sent.text, sent.hash);
+    });
+  }
+  window.LUVRideHost = { repaint: () => paintDrip(), post, say: (t, good) => say(t, good), eth, ensureChain, sayTx };
 
   // ── keeping it current ─────────────────────────────────────────────────────
   const EVERY = 60000;

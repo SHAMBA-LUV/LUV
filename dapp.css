@@ -240,3 +240,26 @@ a.ww-out{text-decoration:none;display:inline-flex;align-items:center}
 .rec.in .rec-amt{color:#7ee2a8}
 .recacts{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
 @media (max-width:700px){.ww-record{padding:20px}.rec{grid-template-columns:1fr auto}.rec-amt{grid-column:1/-1;order:-1}}
+
+/* who a redeem is for (luv.ride.js): every choice carries its price */
+.ww-who{margin:14px 0 4px;padding:14px;border:1px solid var(--edge,rgba(128,128,128,.35));border-radius:12px;text-align:left}
+.ww-who[hidden],.ww-who [hidden]{display:none!important}
+.who-h{margin:0 0 10px;font-size:1.05rem}
+.who-opts{display:grid;gap:8px}
+.who-opt{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;min-height:44px;padding:10px 12px;border:1px solid var(--edge,rgba(128,128,128,.35));border-radius:10px;cursor:pointer}
+.who-opt.on{border-color:#1f9d55;box-shadow:inset 0 0 0 1px #1f9d55}
+.who-opt:focus-within{outline:2px solid #7ee2a8;outline-offset:2px}
+.who-opt input{width:20px;height:20px;margin:0;accent-color:#1f9d55}
+.who-t b,.who-t small,.who-c b,.who-c small{display:block}
+.who-t small,.who-c small{opacity:.8;font-size:.82rem;line-height:1.4}
+.who-c{text-align:right;font-variant-numeric:tabular-nums}
+.who-box{margin-top:10px}.who-l{display:block;margin:0 0 6px;font-size:.88rem}
+.who-box textarea,.who-box select,.who-collect input{width:100%;box-sizing:border-box;min-height:44px;padding:10px;border:1px solid var(--edge,rgba(128,128,128,.5));border-radius:8px;background:transparent;color:inherit;font:inherit;font-size:16px}
+.who-box textarea{font-family:ui-monospace,monospace;font-size:.84rem;resize:vertical}.who-box select option{color:#111;background:#fff}
+.who-b{min-height:44px;min-width:44px;padding:8px 14px;border:1px solid var(--edge,rgba(128,128,128,.5));border-radius:10px;background:transparent;color:inherit;font:inherit;font-weight:600;cursor:pointer}
+.who-b:disabled{opacity:.5;cursor:not-allowed}.who-b:focus-visible{outline:2px solid #7ee2a8;outline-offset:2px}
+.who-bus{margin-top:10px;padding-top:6px;border-top:1px solid var(--edge,rgba(128,128,128,.35))}
+.who-step{display:flex;align-items:center;gap:14px;margin:6px 0}.who-collect{display:flex;gap:8px}.who-collect input{flex:1;min-width:0}
+.who-sum{margin:12px 0 6px}.who-sum div{display:flex;justify-content:space-between;gap:12px;padding:5px 0}.who-sum dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+.who-sum .tot{border-top:1px solid var(--edge,rgba(128,128,128,.35));font-weight:700}
+@media (max-width:480px){.who-opt{grid-template-columns:auto 1fr}.who-c{grid-column:2;text-align:left;display:flex;gap:10px;align-items:baseline}}

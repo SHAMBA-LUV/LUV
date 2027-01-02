@@ -359,7 +359,7 @@ const SELECT_STATE = `SELECT identity_key,
          (EXTRACT(EPOCH FROM window_started_at) * 1000)::bigint AS started_ms,
          (EXTRACT(EPOCH FROM window_ends_at) * 1000)::bigint    AS ends_ms,
          window_wei::text, cap_wei::text, banked_wei::text, held_wei::text,
-         redeemed_wei::text, windows, share_only, dripped_wei::text, loyalty_wei::text,
+         redeemed_wei::text, windows, share_only, ride_wanted, dripped_wei::text, loyalty_wei::text,
          (EXTRACT(EPOCH FROM loyal_at) * 1000)::bigint AS loyal_ms
     FROM drip_state WHERE identity_key = $1`;
 
@@ -410,7 +410,7 @@ async function settleIn(client, identityKey, nowMs) {
         RETURNING (EXTRACT(EPOCH FROM window_started_at) * 1000)::bigint AS started_ms,
                   (EXTRACT(EPOCH FROM window_ends_at) * 1000)::bigint    AS ends_ms,
                   window_wei::text, cap_wei::text, banked_wei::text, held_wei::text,
-                  redeemed_wei::text, windows, share_only, identity_key, dripped_wei::text, loyalty_wei::text,
+                  redeemed_wei::text, windows, share_only, ride_wanted, identity_key, dripped_wei::text, loyalty_wei::text,
                   (EXTRACT(EPOCH FROM loyal_at) * 1000)::bigint AS loyal_ms`,
       [identityKey, earned.toString(), delta.toString()]
     );
@@ -652,7 +652,77 @@ async function status(identityKey) {
     // only delivery waits on the deployment — the dashboard says exactly that.
     redeemOpen: pay.present,
     voucher: live,
+    // redeeming for friends and carrying riders: open when the chain's LUVdrop can do it
+    group: await groupState(pay),
+    ride: { wanted: !!row.ride_wanted, waiting: await ridersWaiting(identityKey, minRedeem), seats: config.rideSeats },
   };
+}
+
+// ── the LUVbus: one participant's redeem carries others ──────────────────────
+//
+// Two people opt in, separately: the driver, who offers seats and pays the gas, and the rider, who asked for a
+// ride. A rider's voucher names the rider's own wallet, so a driver can deliver it and can do nothing else with it.
+
+const GROUP_ABI = ['function MAX_FRIENDS() view returns (uint256)'];
+const CIRCLES_ABI = ['function drop() view returns (address)'];
+let _group = { at: 0, v: null };
+/** Can the home chain's LUVdrop redeem for a group, and which circles contract is its own? Cached with the rail. */
+async function groupState(pay) {
+  if (!pay.present) return { open: false, circles: null };
+  if (_group.v && Date.now() - _group.at < 60_000) return _group.v;
+  const v = { open: false, circles: null };
+  try {
+    await new ethers.Contract(railAddress(), GROUP_ABI, provider()).MAX_FRIENDS(); v.open = true;
+    const drop = await new ethers.Contract(config.luvCirclesAddress, CIRCLES_ABI, provider()).drop();
+    if (ethers.getAddress(drop) === ethers.getAddress(railAddress())) v.circles = ethers.getAddress(config.luvCirclesAddress);
+  } catch (e) { /* an older LUVdrop, or no circles there: the choice is not offered */ }
+  _group = { at: Date.now(), v };
+  return v;
+}
+
+const RIDER_SQL = `FROM drip_state s
+   WHERE s.ride_wanted AND s.banked_wei >= $2::numeric AND s.identity_key <> $1
+     AND NOT EXISTS (SELECT 1 FROM drip_redemptions r WHERE r.identity_key = s.identity_key AND r.status = 'pending')`;
+async function ridersWaiting(identityKey, minWei) {
+  const r = await db.query(`SELECT count(*)::int AS n ${RIDER_SQL}`, [identityKey, minWei.toString()]);
+  return r.rows[0].n;
+}
+
+/** Ask for a ride, or stop asking. */
+async function wantRide(identityKey, want) {
+  const r = await db.query('UPDATE drip_state SET ride_wanted = $2, updated_at = now() WHERE identity_key = $1', [identityKey, want === true]);
+  return r.rowCount ? { ok: true, wanted: want === true } : { error: 'no_drip' };
+}
+
+/**
+ * Fill the driver's seats: the longest-saved balances first, never more than `seats`. The driver must hold a live
+ * voucher of their own, and boards once per voucher, so nobody can keep other people's LUV held by boarding over and over.
+ */
+const _boarded = new Map();   // driver's redemptionId → the vouchers it was given
+async function boardRiders(identityKey, seats) {
+  const n = Math.min(Math.max(0, Math.floor(Number(seats) || 0)), config.rideSeats);
+  if (!n) return { error: 'no_seats' };
+  const pay = await payState();
+  if (!(await groupState(pay)).open) return { error: 'redeem_not_open' };
+  const own = await liveVoucher(identityKey);
+  if (!own) return { error: 'no_voucher' };
+  const now = Math.floor(Date.now() / 1000);
+  for (const [k, x] of _boarded) if (x.until <= now) _boarded.delete(k);
+  const b = _boarded.get(own.redemptionId);   // a new voucher means the last ride was delivered: new riders may board
+  if (b) return { ok: true, riders: b.riders.filter((v) => v.deadline > now + 60).slice(0, n), reoffered: true };
+  const entry = { until: now + config.rideTtlSeconds, riders: [] };
+  _boarded.set(own.redemptionId, entry);   // taken before the first await below, so two presses cannot both board
+  const min = settings.minRedeemWei(await settings.load());
+  const r = await db.query(`SELECT s.identity_key ${RIDER_SQL} ORDER BY s.banked_wei DESC LIMIT $3`, [identityKey, min.toString(), n]);
+  const room = pay.known ? { balance: pay.balance - BigInt(own.amount), budget: pay.budgetLeft - BigInt(own.amount) } : null;
+  for (const row of r.rows) {
+    const v = await issueVoucher(row.identity_key, { payer: 'ride', room });
+    if (!v.ok) continue;
+    entry.riders.push(v.voucher);
+    if (room) { room.balance -= BigInt(v.amount); room.budget -= BigInt(v.amount); }
+  }
+  if (!entry.riders.length) _boarded.delete(own.redemptionId);   // nobody boarded: asking again is free
+  return { ok: true, riders: entry.riders };
 }
 
 // ── redemption: the voucher, and who pays for it ─────────────────────────────
@@ -734,7 +804,7 @@ function encodeRedeem(v, signature) {
  */
 async function issueVoucher(identityKey, options) {
   const opts = options || {};
-  const payer = opts.payer === 'sponsor' ? 'sponsor' : 'self';
+  const payer = opts.payer === 'sponsor' || opts.payer === 'ride' ? opts.payer : 'self';
   // The chain the LUV lands on. No choice ⇒ the home chain. A closed or unknown choice is refused.
   const c = chains.redeemChain(opts.chain);
   if (!c) return { error: 'chain_not_open' };
@@ -751,7 +821,14 @@ async function issueVoucher(identityKey, options) {
   if (binding === 'shared') return { error: 'wallet_shared' };
 
   // Re-offer a live voucher rather than stranding its LUV in a second one.
-  const existing = await liveVoucher(identityKey);
+  let existing = await liveVoucher(identityKey);
+  if (existing && existing.chainId === c.chainId) {
+    // Already paid on the chain, and the reconciler has not come round yet: book it now, and sign a new one below.
+    let spent = false;
+    try { spent = await distributorOn(c).getFunction('isRedeemed')(existing.redemptionId); } catch (e) { /* unread: offered again, and the chain refuses a second payment */ }
+    if (spent) { await markPaid(existing.redemptionId, null); existing = null; }
+  }
+  if (existing && payer === 'ride') return { error: 'redeem_live' };   // already on its way by their own hand
   if (existing) {
     // A voucher is bound to one chain by its signature. While one is live, the LUV it holds cannot
     // be offered on another chain: it is sent there, or it expires and returns to the balance.
@@ -790,7 +867,7 @@ async function issueVoucher(identityKey, options) {
   if (pay.known && (pay.paused || !pay.signerOk)) return { error: 'redeem_not_open' };
 
   const token = await tokenOn(c);
-  const deadline = Math.floor(nowMs / 1000) + config.dripVoucherTtlSeconds;
+  const deadline = Math.floor(nowMs / 1000) + (payer === 'ride' ? config.rideTtlSeconds : config.dripVoucherTtlSeconds);
   const redemptionId = newRedemptionId(identityKey);
 
   const held = await db.withTransaction(async (client) => {
@@ -832,7 +909,7 @@ async function issueVoucher(identityKey, options) {
     console.warn(`[drip] voucher signing failed for ${identityKey} (${e.shortMessage || e.message}) — tally restored`);
     return { error: 'redeem_not_open' };
   }
-  if (payer === 'self' && !(await markShared(redemptionId))) return { error: 'nothing_to_redeem' };
+  if (payer !== 'sponsor' && !(await markShared(redemptionId))) return { error: 'nothing_to_redeem' };
   return {
     ok: true, payer,
     to: addressOn(c),
@@ -951,7 +1028,8 @@ async function sponsorCandidates(limit) {
  * listed participants. Pass identity keys to sponsor a SELECTED set (e.g. the most active),
  * or omit them to sponsor EVERYONE currently holding a redeemable tally.
  *
- * Batches of up to 200 clear in a single redeemBatch() — one transaction for the whole set.
+ * One redeemBatch() clears config.dripSponsorBatchSize at a time. The contract takes 200, but Ethereum allows
+ * 16,777,216 gas in one transaction and a hundred first redeems need 16,938,737, so the size is 75.
  */
 async function sponsorRedeem(identityKeys, opts) {
   const o = opts || {};
@@ -1120,7 +1198,7 @@ function stopSponsorPass() { if (_sponsorTimer) { clearInterval(_sponsorTimer); 
 
 module.exports = {
   DAILY_WEI, MIN_REDEEM_WEI, MIN_COLLECT_WEI, perSecond, windowEarned, windowFor, loyaltyNeedWei, dailyWei, dripToken, railPresent,
-  armOnLogin, status, collect, issueVoucher, liveVoucher, seasonEnd, seasonOver, bindWallet,
+  armOnLogin, status, collect, wantRide, boardRiders, groupState, issueVoucher, liveVoucher, seasonEnd, seasonOver, bindWallet,
   markPaid, markShared, releaseExpired, releaseUnshared, reconcile,
   sponsorCandidates, sponsorRedeem, sponsorOne, sponsorBlock, sponsorTick,
   creditIn, isSocial, payState, redeemStateOf, distributor, provider, providerFor, walletFor,

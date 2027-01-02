@@ -176,6 +176,11 @@ ALTER TABLE drip_state ADD COLUMN IF NOT EXISTS held_wei NUMERIC(78, 0) NOT NULL
 -- the social account, not the wallet, the Sybil unit in the first place.
 ALTER TABLE drip_state ADD COLUMN IF NOT EXISTS wallet TEXT;
 
+-- ── LUVbus rides ──────────────────────────────────────────────────────────────────────────
+-- ride_wanted: this participant asked for a ride. Another participant's redeem may then carry theirs and
+--   pay the gas; the LUV still goes to this participant's own wallet. Off until they turn it on.
+ALTER TABLE drip_state ADD COLUMN IF NOT EXISTS ride_wanted BOOLEAN NOT NULL DEFAULT false;
+
 -- ── LOYALTY ───────────────────────────────────────────────────────────────────────────────
 -- dripped_wei: lifetime LUV the clock itself has settled for this participant (share rewards and
 --   the loyalty reward are not in it). Counted from the day this column was added.

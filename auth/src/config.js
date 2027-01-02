@@ -106,7 +106,13 @@ const config = {
   // Sponsorship: the project submits the participant's voucher and pays the gas itself, for
   // everyone or for a selected set (activity rewards). OFF ⇒ redeeming is self-paid only.
   dripSponsor: bool('DRIP_SPONSOR', true),
-  dripSponsorBatchSize: parseInt(opt('DRIP_SPONSOR_BATCH_SIZE', '100'), 10), // ≤200 (contract cap)
+  dripSponsorBatchSize: parseInt(opt('DRIP_SPONSOR_BATCH_SIZE', '75'), 10), // Ethereum allows 16,777,216 gas a transaction: 100 new wallets do not fit, 75 do
+  // LUVbus rides: another participant's redeem carries yours and pays the gas. Seats per ride, and how long
+  // a boarded voucher waits for its driver before the LUV returns to the rider's balance.
+  rideSeats: Math.max(1, Math.min(75, parseInt(opt('LUVBUS_RIDE_SEATS', '10'), 10) || 10)),
+  rideTtlSeconds: parseInt(opt('LUVBUS_RIDE_TTL_SECONDS', '900'), 10),
+  // LuvCircles, made by the LuvDropLauncher as its second contract. Used only when the chain says it belongs to our LUVdrop.
+  luvCirclesAddress: opt('LUV_CIRCLES_ADDRESS', '0x274254B7be21F9923512EF69Ae3ef1C825858d79'),
   // A standing periodic sponsored pass (ms). 0 = OFF, the default: the project sponsors when
   // the operator says so (`node src/actions/dripctl.js sponsor …`), not on a silent timer.
   dripSponsorAutoIntervalMs: parseInt(opt('DRIP_SPONSOR_AUTO_INTERVAL_MS', '0'), 10),
