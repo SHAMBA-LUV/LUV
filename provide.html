@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Provide LUV liquidity · SHAMBA LUV</title>
+<meta name="description" content="Add to the LUV/WETH pool from your own wallet, keep the pool tokens, and lock any share of them for as long as you choose.">
+<link rel="icon" href="gfx/heart.svg">
+<link rel="canonical" href="https://luv.pythai.net/provide.html">
+<meta name="theme-color" content="#0b0712">
+<meta property="og:title" content="Provide LUV liquidity · SHAMBA LUV"><meta property="og:description" content="Add to the LUV/WETH pool from your own wallet, keep the pool tokens, and lock any share of them for as long as you choose."><meta property="og:url" content="https://luv.pythai.net/provide.html"><meta property="og:image" content="https://luv.pythai.net/gfx/og-card.png?v=2">
+<link rel="stylesheet" href="site.css?v=22">
+<link rel="stylesheet" href="liqlock.css?v=3">
+<link rel="stylesheet" href="liqlock.gate.css?v=1">
+<link rel="stylesheet" href="/luvfoot.css?v=2">
+</head>
+<body class="lq">
+<nav class="nav"><div class="wrap">
+  <a class="brand" href="index.html"><img src="gfx/logo-transparent.png" alt="">SHAMBA LUV</a>
+  <a class="link" href="faq.html">FAQ</a>
+  <a class="link" href="chart.html">Chart</a>
+  <a class="link" href="roadmap.html">Roadmap</a>
+  <a class="link" href="dapp.html">Sign in</a>
+  <a class="buy" href="https://app.uniswap.org/swap?chain=mainnet&amp;inputCurrency=0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48&amp;outputCurrency=0x2711111111683B8708cb9a48cBf36a51315F8254" target="_blank" rel="noopener"><img src="gfx/brand/uniswap_icon_white.svg" alt=""><span>Buy LUV</span></a>
+</div></nav>
+<main class="wrap lq-topic">
+<p class="row"><button class="act primary" id="connect" type="button">CONNECT</button><span id="say" role="status"></span><span id="name" hidden></span></p>
+<h1>Provide LUV liquidity</h1><p>Anyone can add to the LUV/WETH pool. The pool tokens go to your own wallet, and they are your claim on your share.</p>
+<p class="fine">When the price moves, your share changes its mix, and can be worth less than if you had simply held both. Trading fees of the pool are what you earn for that.</p>
+<section class="panel"><h2>Add liquidity</h2><p class="fine" id="depth">Reading the pool…</p>
+<div id="form"><div class="row"><input class="inp" id="eth" inputmode="decimal" placeholder="0.01" aria-label="amount of the chain's coin"><span>ETH and the matching <span id="sym"></span></span></div>
+<div class="row"><label for="slip" class="fine">Allow the price to move by</label><input class="inp" id="slip" value="2" inputmode="decimal" style="width:4.5em"><span class="fine">%</span></div>
+<p id="sum" aria-live="polite"></p><p class="fine" id="cost"></p><button class="act primary" id="go" type="button" disabled>Add liquidity</button><p id="got" role="status"></p></div></section>
+<section class="panel" id="yours" hidden><h2>Lock your pool tokens</h2><p class="fine">Locking is your choice. What you lock cannot be taken out before its day, by you or anyone else.</p><div id="split"></div></section><div id="log" aria-live="polite"></div>
+</main>
+<footer class="luvfoot"><div class="lf-in">
+  <p class="lf-luv"><b>SHAMBA LUV</b> <a class="lf-addr" href="https://etherscan.io/token/0x2711111111683B8708cb9a48cBf36a51315F8254" target="_blank" rel="noopener">0x2711111111683B8708cb9a48cBf36a51315F8254</a></p>
+  <nav aria-label="LUV pages"><a href="/">Home</a><a href="/dapp.html">Earn LUV</a><a href="/faq.html">FAQ</a><a href="/chart.html">Chart</a><a href="/roadmap.html">Roadmap</a><a href="/liqlock.html">The lock</a><a href="https://github.com/SHAMBA-LUV" target="_blank" rel="noopener">GitHub</a><a href="https://x.com/shambaluv" target="_blank" rel="noopener">X</a><a href="https://t.me/+yTfFYQlH53pmODcx" target="_blank" rel="noopener">Telegram</a><a href="mailto:luv@pythai.net">Email</a></nav>
+  <p class="lf-marks"><a class="lf-ok" href="https://cypherpunk.pythai.net/" target="_blank" rel="noopener" title="The green checkmark is commitment III of cypherpunk4096: the LUV source is verified on Etherscan. The quantum compliance report is at cypherpunk.pythai.net."><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="8" fill="#3ff0b0"/><path d="M4.2 8.4l2.5 2.5 5.1-5.6" fill="none" stroke="#0b0712" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>cypherpunk4096</a> <a class="lf-punk" href="https://github.com/cypherpunk2048/quantum-standard/blob/HEAD/STANDARD.md" target="_blank" rel="noopener" title="cypherpunk2048, the standard cypherpunk4096 stands on, and CP2048-QR, its quantum-resistance standard.">[x] cypherpunk2048</a></p>
+  <p class="lf-note"></p>
+</div></footer>
+<script src="liqlock.config.js?v=1"></script>
+<script src="liqlock.gate.js?v=1"></script>
+<script src="liqlock.chain.js?v=1"></script>
+<script src="liqlock.split.js?v=1"></script>
+<script src="liqlock.provide.js?v=1"></script>
+</body>
+</html>

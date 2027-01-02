@@ -1,4 +1,4 @@
-/* luv.gate.css: the wallet chooser that CONNECT opens. */
+/* liqlock.gate.css: the wallet chooser that CONNECT opens. */
 .gatebox{margin:auto;width:min(380px,calc(100vw - 32px));max-height:calc(100vh - 48px);padding:22px;border:1px solid #e3b25f;border-radius:18px;background:#150d22;color:#f7f2f9;box-shadow:0 30px 80px rgba(0,0,0,.6);overflow:auto}
 .gatebox::backdrop{background:rgba(5,3,9,.78)}
 .gatebox h2{margin:0 0 14px;font:500 1.5rem/1.2 "Iowan Old Style",Palatino,Georgia,serif}

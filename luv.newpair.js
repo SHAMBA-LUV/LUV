@@ -136,7 +136,7 @@
     [days, lockOn].forEach((x) => x.addEventListener("input", () => { days.disabled = !lockOn.checked; paint(); }));
     read(); clearInterval(mount.t); mount.t = setInterval(() => { if (!busy && !added && !document.hidden) read(); }, 30000);
   }
-  window.LUVGate.on((account, ok) => {
+  window.LIQGate.on((account, ok) => {
     $("newpair").hidden = !ok;
     if (ok) setTimeout(mount, 0); else { clearInterval(mount.t); $("newpair-body").replaceChildren(); }
   });

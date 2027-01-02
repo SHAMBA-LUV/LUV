@@ -11,11 +11,12 @@
 // Contract source + tests: https://github.com/SHAMBA-LUV/liq-locker
 "use strict";
 
-const RPC = "https://ethereum-rpc.publicnode.com";
-const LOCKER = "0x111111f70cb3469B5285862d7a4e7Cb53d04f502";
-const PAIR = "0x57D2085Aa859a145cB107845AD03c0eAAFBD8a31";
+const C = window.LIQLOCK;   // liqlock.config.js
+const RPC = C.rpc;
+const LOCKER = C.locker;
+const PAIR = C.token;
 const LUV = "0x2711111111683B8708cb9a48cBf36a51315F8254";
-const TREASURY = "0x10f7Ee226B16bea7f365Dc1eDEF159Fc1957D169";
+const TREASURY = C.overlord;
 const EXPLORER = "https://etherscan.io";
 const ROUTER = "0x7a250d5630B4cF539739dF2C5dAcb4c659F2488D"; // Uniswap V2 router (the token's own constant)
 // liquidity_zap — the forced lock as a service (SHAMBA-LUV/liq-locker src/liquidity_zap.sol, published with its deploy).
@@ -203,7 +204,7 @@ async function refresh() {
     h1.classList.toggle("on", on);
     h1.innerHTML = none ? "The liquidity has been <em>taken out</em>." : on ? "The liquidity is <em>locked</em>." : "The lock has <em>ended</em>. The liquidity is still inside.";
     $("s-say").textContent = none ? "The one who locked it took it back after the lock ended." : on ? "Nobody can move it before the date below, not even the team that locked it."
-      : "Until it is extended, bankon.eth can take it out at any time. Nobody else can.";
+      : `Until it is extended, ${C.overlordName} can take it out at any time. Nobody else can.`;
     $("s-pct").textContent = `${pct.toLocaleString("en-US", { maximumFractionDigits: 2 })}%`;
     $("s-lp").textContent = `of the pair's tokens are in the locker: ${lp(inLocker)}`;
     const gap = (on ? (at - NOW) / DAY : (NOW - at) / DAY);
@@ -230,7 +231,7 @@ function renderLocks(locks) {
   for (const l of [...locks].sort((a, b) => (a.amount < b.amount ? 1 : -1))) {
     const r = el("tr"), cell = (txt, sub, cls) => { const c = el("td", cls, txt); if (sub) c.append(el("small", null, sub)); r.append(c); };
     cell(`Lock ${l.id}`, l.amount < 10n ** 16n && same(l.token, PAIR) ? "a first small test" : same(l.token, PAIR) ? "LUV/WETH" : "");
-    cell(amt(l.token, l.amount), `for ${same(l.beneficiary, TREASURY) ? "bankon.eth" : short(l.beneficiary)}`);
+    cell(amt(l.token, l.amount), `for ${same(l.beneficiary, TREASURY) ? C.overlordName : short(l.beneficiary)}`);
     cell(l.withdrawn ? "Taken out" : l.isLocked ? "Locked" : "Ended, still inside", "", l.withdrawn ? "state-muted" : l.isLocked ? "state-ok" : "state-warn");
     cell(date(l.unlockAt), l.withdrawn ? "" : l.isLocked ? `opens in ${Math.ceil(Number(l.secsLeft) / DAY)} days` : `${Math.floor((NOW - l.unlockAt) / DAY)} days ago`);
     body.append(r);
@@ -279,7 +280,7 @@ async function renderDesk() {
     inp.addEventListener("input", () => { sync(); resimulate(); }); sync();
     host.append(option(dust ? "Extend" : `Extend lock ${l.id}: ${amt(l.token, l.amount)}`, "", `${l.isLocked ? "Locked until" : "It ended on"} ${date(l.unlockAt)}. Choose how long from ${l.isLocked ? "then" : "today"}, or any day. It can be made longer later, never shorter.`,
       [...quick, inp, btn], { from: l.beneficiary, data: () => SEL.extend_by + pad(l.id) + pad(add()) }));
-    if (!l.isLocked) { const out = el("details", "more"); out.append(el("summary", null, "Take it out instead"), option("Take it out of the locker", "", `All ${amt(l.token, l.amount)} goes back to ${same(l.beneficiary, TREASURY) ? "bankon.eth" : short(l.beneficiary)} and this lock closes for good. Locking again means a new lock.`,
+    if (!l.isLocked) { const out = el("details", "more"); out.append(el("summary", null, "Take it out instead"), option("Take it out of the locker", "", `All ${amt(l.token, l.amount)} goes back to ${same(l.beneficiary, TREASURY) ? C.overlordName : short(l.beneficiary)} and this lock closes for good. Locking again means a new lock.`,
       [button(`Take out lock ${l.id}`, false, mine, (b) => send(b, SEL.withdraw + pad(l.id), `Take out lock ${l.id}`))], { from: l.beneficiary, data: () => SEL.withdraw + pad(l.id) })); host.append(out); }
   }
 
@@ -347,15 +348,22 @@ function log(node) { $("txlog").prepend(node); }
 
 // The OVERLORD gate (luv.gate.js): the controls are built only while bankon.eth is the connected wallet, and are taken
 // away again when it is not. The contract is the real lock: it refuses anyone but a lock's beneficiary.
-const GATE = window.LUVGate;
+const GATE = window.LIQGate;
 async function gate(account, isOverlord) {
   ACCOUNT = isOverlord ? account : null; DESK_KEY = "";
-  $("admin").hidden = $("addliq").hidden = !isOverlord;
+  $("admin").hidden = $("addliq").hidden = $("split").hidden = !isOverlord;
   $("connect").hidden = isOverlord;
   if (!isOverlord) { $("opts").replaceChildren(); $("add-body").replaceChildren(); SIMS.length = 0; $("gate-what").hidden = true; $("who").textContent = ""; return; }
-  $("gate-what").hidden = false; $("who").textContent = "bankon.eth recognized. Reading the locks…";
-  await refresh(); await showRoles();
+  $("gate-what").hidden = false; $("who").textContent = C.overlordName + " recognized. Reading the locks…";
+  await refresh(); await showRoles(); await renderSplit();
   if (location.hash === "#desk") $("desk").scrollIntoView();
+}
+// shares of the liquidity for different periods (liqlock.split.js)
+async function renderSplit() {
+  if (!ACCOUNT) { $("split-body").replaceChildren(); return; }
+  const [held] = words(await call(PAIR, SEL.balanceOf + pad(ACCOUNT)));
+  LIQSplit.mount($("split-body"), { account: ACCOUNT, token: PAIR, locker: LOCKER, chainId: C.chainId, locks: LOCKS, balance: held, now: NOW, show: lp, call, send, provider: () => GATE.provider(),
+    reload: async () => { DESK_KEY = ""; await refresh(); await renderSplit(); } });
 }
 async function onEthereum() {
   const p = GATE.provider();
@@ -431,7 +439,7 @@ async function showRoles() {
   if (!ACCOUNT) return;
   const [lpBal] = words(await call(PAIR, SEL.balanceOf + pad(ACCOUNT)));
   const [luvBal] = words(await call(LUV, SEL.balanceOf + pad(ACCOUNT)));
-  const who = $("who"); who.replaceChildren(el("b", null, "bankon.eth"), ` connected. It holds ${(Number(luvBal / 10n ** 18n) / 1e15).toLocaleString("en-US", { maximumFractionDigits: 2 })} quadrillion LUV${lpBal > 0n ? ` and ${lp(lpBal)} outside the locker` : ""}.`);
+  const who = $("who"); who.replaceChildren(el("b", null, C.overlordName), ` connected. It holds ${(Number(luvBal / 10n ** 18n) / 1e15).toLocaleString("en-US", { maximumFractionDigits: 2 })} quadrillion LUV${lpBal > 0n ? ` and ${lp(lpBal)} outside the locker` : ""}.`);
   renderAdd();
 }
 

@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Staking and farming · SHAMBA LUV</title>
+<meta name="description" content="What staking and farming are, how other projects run them, what suits LUV, and how a purchase could go straight into liquidity. Research, not an offer.">
+<link rel="icon" href="gfx/heart.svg">
+<link rel="canonical" href="https://luv.pythai.net/farming.html">
+<meta name="theme-color" content="#0b0712">
+<meta property="og:title" content="Staking and farming · SHAMBA LUV"><meta property="og:description" content="What staking and farming are, how other projects run them, what suits LUV, and how a purchase could go straight into liquidity. Research, not an offer."><meta property="og:url" content="https://luv.pythai.net/farming.html"><meta property="og:image" content="https://luv.pythai.net/gfx/og-card.png?v=2">
+<link rel="stylesheet" href="site.css?v=22">
+<link rel="stylesheet" href="liqlock.css?v=3">
+<link rel="stylesheet" href="liqlock.gate.css?v=1">
+<link rel="stylesheet" href="/luvfoot.css?v=2">
+</head>
+<body class="lq">
+<nav class="nav"><div class="wrap">
+  <a class="brand" href="index.html"><img src="gfx/logo-transparent.png" alt="">SHAMBA LUV</a>
+  <a class="link" href="faq.html">FAQ</a>
+  <a class="link" href="chart.html">Chart</a>
+  <a class="link" href="roadmap.html">Roadmap</a>
+  <a class="link" href="dapp.html">Sign in</a>
+  <a class="buy" href="https://app.uniswap.org/swap?chain=mainnet&amp;inputCurrency=0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48&amp;outputCurrency=0x2711111111683B8708cb9a48cBf36a51315F8254" target="_blank" rel="noopener"><img src="gfx/brand/uniswap_icon_white.svg" alt=""><span>Buy LUV</span></a>
+</div></nav>
+<main class="wrap lq-topic">
+<h1>Staking and farming</h1><p>What they are, how other projects run them, and what would suit LUV. Nothing on this page is built or on offer. Figures were read on 2 January 2027.</p>
+<section class="panel"><h2>The words</h2><div class="scroll"><table>
+<tr><th>Staking</th><td>You put in a project’s own token and are paid for leaving it there. One token, one risk.</td></tr>
+<tr><th>Farming</th><td>You provide liquidity, put in the pool tokens you got for it, and are paid on top of the trading fees. Two risks: the token, and the changing mix of the pool.</td></tr>
+<tr><th>Network staking</th><td>Securing a blockchain such as Ethereum. Something else entirely; the rewards come from the chain.</td></tr></table></div>
+<p>In both of the first two, the reward has to come from somewhere: newly made tokens, a treasury, or income from trading. A rate with no income behind it is paid by the other holders.</p></section>
+<section class="panel"><h2>How others do it</h2><div class="scroll"><table><tr><th>Design</th><th>How it pays</th><th>What to learn</th></tr>
+<tr><td><a href="https://repo.sourcify.dev/1/0x6C3e4cb2E96B01F4b866965A91ed4437839A121a">Synthetix StakingRewards</a>, used by Uniswap for its first farms</td><td>A fixed amount over a fixed time, shared by stake. One address may start a period.</td><td>Simple, and the budget has an end. Its safety check compares the rate with the contract’s whole balance, so it must not be used when the staked token is also the reward: deposits would count as rewards.</td></tr>
+<tr><td><a href="https://github.com/sushiswap/masterchef">SushiSwap MasterChef</a></td><td>New tokens every block, split between many pools by weight.</td><td>Needs a token that can be minted. LUV cannot be.</td></tr>
+<tr><td><a href="https://github.com/Uniswap/v3-staker">Uniswap V3 staker</a></td><td>Anyone can fund a reward for a pool; what is left goes back to them at the end.</td><td>Good shape for a service: no owner decides who may run one. Now archived.</td></tr>
+<tr><td><a href="https://docs.merkl.xyz/distribute-with-merkl/fee-model">Merkl</a></td><td>A project pays in a budget. The sharing is worked out off the chain. Fee: 3%, lower at volume.</td><td>A working service price. The work off the chain has to be trusted.</td></tr>
+<tr><td><a href="https://repo.sourcify.dev/1/0x663A5C229c09b049E36dCc11a9B0d4a8Eb9db214">UNCX V2 locker</a></td><td>Locks liquidity for others. Its contract is set to 1% of the pool tokens, and 0.1 ETH unless another way to pay is chosen.</td><td>It can split a lock in place. LIQlock cannot, so LIQlock splits before locking. LIQlock takes no fee.</td></tr></table></div>
+<p>The known weakness: farmers leave. <a href="https://www.nansen.ai/research/all-hail-masterchef-analysing-yield-farming-activity">Nansen</a> found that 42% of those who entered a farm on its first day left within 24 hours.</p></section>
+<section class="panel"><h2>What is true of LUV</h2><ul>
+<li><b>Holding LUV already pays.</b> 3% of each taxed transfer goes to holders, with nothing to deposit. Staking has to offer more than that.</li>
+<li><b>LUV cannot be issued.</b> The contract has no mint. Every reward would come from the treasury or from income.</li>
+<li><b>LUV charges contracts.</b> The 5% applies when a contract is on either side. A staking contract costs 5% in and 5% out unless the treasury exempts it, which is one signature per contract.</li>
+<li><b>Deposited LUV still earns.</b> A staking contract must count that income, or exclude itself from it. LIQlock already counts it: LUV locked there earns its share, paid when the lock opens.</li></ul></section>
+<section class="panel"><h2>The design I suggest: reward the lock itself</h2><p>A provider locks pool tokens in LIQlock, in their own name, until at least the end of a season. They register the lock number once. A small reward contract reads the lock and shares a fixed budget by amount and time.</p><ul>
+<li>The reward contract never holds anyone’s liquidity. If it failed, only the unpaid rewards would be at stake.</li>
+<li>Nobody can leave mid-season, because the lock does not open. That answers the weakness above.</li>
+<li>Each season has a budget that is paid in first, and an end. Anyone could fund a season for any pool, which makes it a service.</li></ul>
+<p>To decide: the budget and length of a first season, which pools, and whether the reward is LUV. It needs a contract, tests and an outside review. Paying people for putting in assets can fall under securities law: the <a href="https://www.sec.gov/newsroom/speeches-statements/corpfin-certain-liquid-staking-activities-080525">US staff statements of 2025</a> cover network and liquid staking, not this. Ask a lawyer before offering it to the public.</p></section>
+<section class="panel" id="buy"><h2>Buying straight into liquidity</h2><p>The idea: a buyer pays, the token is minted to them, and the whole payment stays as liquidity. It can be done. The question is what buyers can get back. “All of it is in the pool” is not the same as “all of it can come back”.</p>
+<p>Example: buyers pay 100 in all, starting at a price of 1. Then everyone sells. Fees are left out.</p><div class="scroll"><table><tr><th>Where the payment goes</th><th>Comes back</th><th>What happens</th></tr>
+<tr><td><b>Into an ordinary pool</b>, next to an equal value of newly minted tokens</td><td>50</td><td>Each sale lowers the price. The first seller gets 0.99 for a token, and the last get far less. The other 50 stays in the pool for good.</td></tr>
+<tr><td><b>As a standing bid</b> in a narrow range 1% under the price (Uniswap V3 or V4)</td><td>99.50</td><td>Nearly everything can come back, in any order. The price does not rise unless something else raises it. <a href="https://docs.baseline.markets/how-it-works/blv">Baseline</a> builds its floor price this way.</td></tr>
+<tr><td><b>Into a curve</b> that mints on buy and burns on sell (<a href="https://yos.io/2018/11/10/bonding-curves/">Bancor’s formula</a>)</td><td>100</td><td>All of it can come back in total, but not evenly: early buyers can leave with more than they paid, and it comes from later buyers.</td></tr>
+<tr><td><b>Into an auction</b>, then a pool (<a href="https://github.com/Uniswap/liquidity-launcher">Uniswap Liquidity Launcher</a>, open source)</td><td>depends on the share</td><td>Everyone pays one clearing price. The project chooses how much of the payment becomes liquidity.</td></tr></table></div>
+<h3>What I suggest trying</h3><p>A new token whose payments are split: most as a standing bid just under the sale price, a smaller part as ordinary liquidity for trading. The liquidity is locked from the first block, the project’s share is zero or stated, and only the sale can mint.</p><ul>
+<li><b>The price must not be read from the pool at that moment.</b> Someone could push the pool, mint cheaply, and push it back in one transaction. Use a fixed price, an auction, or an average over time.</li>
+<li><b>“Equivalent asset”</b>, such as staked ETH, earns while it waits but adds the risk of that asset. Plain ETH is the honest start.</li>
+<li><b>LUV itself cannot do this</b>, because it cannot mint. The nearest thing is the treasury selling its own LUV and putting the whole payment into the pool. PAI is different again: it is redeemable one for one, so its payment belongs in reserve, not in a pool.</li></ul></section>
+</main>
+<footer class="luvfoot"><div class="lf-in">
+  <p class="lf-luv"><b>SHAMBA LUV</b> <a class="lf-addr" href="https://etherscan.io/token/0x2711111111683B8708cb9a48cBf36a51315F8254" target="_blank" rel="noopener">0x2711111111683B8708cb9a48cBf36a51315F8254</a></p>
+  <nav aria-label="LUV pages"><a href="/">Home</a><a href="/dapp.html">Earn LUV</a><a href="/faq.html">FAQ</a><a href="/chart.html">Chart</a><a href="/roadmap.html">Roadmap</a><a href="/liqlock.html">The lock</a><a href="https://github.com/SHAMBA-LUV" target="_blank" rel="noopener">GitHub</a><a href="https://x.com/shambaluv" target="_blank" rel="noopener">X</a><a href="https://t.me/+yTfFYQlH53pmODcx" target="_blank" rel="noopener">Telegram</a><a href="mailto:luv@pythai.net">Email</a></nav>
+  <p class="lf-marks"><a class="lf-ok" href="https://cypherpunk.pythai.net/" target="_blank" rel="noopener" title="The green checkmark is commitment III of cypherpunk4096: the LUV source is verified on Etherscan. The quantum compliance report is at cypherpunk.pythai.net."><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="8" fill="#3ff0b0"/><path d="M4.2 8.4l2.5 2.5 5.1-5.6" fill="none" stroke="#0b0712" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>cypherpunk4096</a> <a class="lf-punk" href="https://github.com/cypherpunk2048/quantum-standard/blob/HEAD/STANDARD.md" target="_blank" rel="noopener" title="cypherpunk2048, the standard cypherpunk4096 stands on, and CP2048-QR, its quantum-resistance standard.">[x] cypherpunk2048</a></p>
+  <p class="lf-note"></p>
+</div></footer>
+</body>
+</html>

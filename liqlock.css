@@ -36,6 +36,13 @@
 .lq .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;margin:16px 0}.lq .cell{border:1px solid var(--seam);border-radius:12px;background:var(--ground);padding:14px 16px;min-width:0}
 .lq .cell .label{display:block;color:var(--muted);font-size:.9rem}.lq .cell .value{display:block;font:500 1.25rem var(--serif);color:var(--gold-2);margin:2px 0}.lq .cell .fine{display:block;margin:0}
 .np-steps{margin:16px 0;padding-left:1.5em;line-height:1.9;color:var(--ink-2)}.np-steps .done{color:var(--muted)}.np-steps .done span{color:var(--verified)}.np-steps .next{color:var(--ink);font-weight:600}
+/* shares for different periods */
+.sp-bar{display:flex;gap:2px;height:14px;border-radius:999px;overflow:hidden;background:var(--ground);border:1px solid var(--seam);margin:14px 0}.sp-bar span{height:100%;min-width:2px}
+.sp-row{display:grid;grid-template-columns:14px auto 11em minmax(0,1fr) auto;gap:10px 14px;align-items:center;padding:10px 0;border-top:1px solid var(--seam)}.sp-row i{width:12px;height:12px;border-radius:50%}
+.sp-in{display:flex;gap:8px;align-items:center;white-space:nowrap}.sp-in .fine{margin:0}.lq .sp-pct{width:5.2em}.sp-amt{color:var(--gold-2)}.sp-sum{color:var(--ink-2);margin:10px 0}.sp-once input{flex:none}
+@media (max-width:640px){.sp-row{grid-template-columns:14px minmax(0,1fr) auto}.sp-row>.inp{grid-column:2}.sp-row>.act{grid-column:3;grid-row:1}.sp-amt{grid-column:2/-1}}
 /* facts, contracts and transactions */
 .lq .trailrow{padding:12px 0;border-top:1px solid var(--seam)}.lq .trailrow:first-child{border-top:0}.lq .trailrow .what{display:block;color:var(--ink-2)}.lq .trailrow .who{display:block;color:var(--muted);font-size:.94rem}
-.lq #desk,.lq #newpair,.lq #addliq,.lq #locks,.lq #token,.lq #share,.lq details{scroll-margin-top:76px}
+.lq #desk,.lq #split,.lq #newpair,.lq #addliq,.lq #locks,.lq #token,.lq #share,.lq details{scroll-margin-top:76px}
+/* provide.html and farming.html */
+.lq-topic{padding-top:36px;padding-bottom:60px}.lq-topic h1{font-size:clamp(2rem,6vw,3rem);margin:.5em 0 .4em}.lq-topic .panel{margin:24px 0}.lq-topic .scroll{overflow-x:auto}.lq-topic table{width:100%;border-collapse:collapse}.lq-topic th,.lq-topic td{padding:10px 14px 10px 0;border-top:1px solid var(--seam);text-align:left;vertical-align:top}.lq-topic li{margin:8px 0}
