@@ -50,6 +50,7 @@
       const L = m.liquidity, side = L.quote * Number(m.ethUsd), luvQ = (n) => n >= 1e15 ? (n / 1e15).toFixed(4) + " quadrillion" : fmtBig(n);
       document.querySelectorAll("[data-luv-pool-luv]").forEach((el) => (el.textContent = luvQ(L.base) + " LUV"));
       document.querySelectorAll("[data-luv-pool-eth]").forEach((el) => (el.textContent = L.quote.toFixed(4) + " ETH"));
+      document.querySelectorAll("[data-luv-k]").forEach((el) => (el.textContent = (L.base * L.quote / 1e12).toFixed(2) + " trillion"));
       document.querySelectorAll("[data-luv-pool-side]").forEach((el) => (el.textContent = "$" + side.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })));
       document.querySelectorAll("[data-luv-pool-total-eth]").forEach((el) => (el.textContent = (L.quote * 2).toFixed(4) + " ETH"));
       document.querySelectorAll("[data-luv-pool-total]").forEach((el) => (el.textContent = "$" + (side * 2).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })));
