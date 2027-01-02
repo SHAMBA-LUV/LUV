@@ -350,8 +350,8 @@ async function gate(account, isOverlord) {
   ACCOUNT = isOverlord ? account : null; DESK_KEY = "";
   $("admin").hidden = $("addliq").hidden = !isOverlord;
   $("connect").hidden = isOverlord;
-  if (!isOverlord) { $("opts").replaceChildren(); $("add-body").replaceChildren(); SIMS.length = 0; $("gate-what").hidden = false; $("who").textContent = ""; return; }
-  $("gate-what").hidden = true; $("who").textContent = "bankon.eth recognized. Reading the locks…";
+  if (!isOverlord) { $("opts").replaceChildren(); $("add-body").replaceChildren(); SIMS.length = 0; $("gate-what").hidden = true; $("who").textContent = ""; return; }
+  $("gate-what").hidden = false; $("who").textContent = "bankon.eth recognized. Reading the locks…";
   await refresh(); await showRoles();
   if (location.hash === "#desk") $("desk").scrollIntoView();
 }

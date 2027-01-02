@@ -46,6 +46,8 @@ code{font-family:var(--mono);font-size:12.5px;background:rgba(131,56,236,.14);bo
 ul{margin:8px 0 0;padding-left:1.2em}li{margin:.35em 0}
 .dim{color:var(--dim)}
 footer{border-top:1px solid var(--seam);margin-top:52px;padding:24px 0 44px;color:var(--dim);font-size:13px;text-align:center}
+.door{display:grid;place-items:center;min-height:62vh}.sign{min-height:64px;padding:16px 44px;border:1px solid #e3b25f;border-radius:999px;background:#150d22;color:#f5d689;font:600 1.35rem var(--sans);letter-spacing:.08em;cursor:pointer}.sign:hover{background:#1d1330;color:#fff}
+[hidden]{display:none!important}
 </style>
 
 <link rel="canonical" href="https://luv.pythai.net/contractaudit.html">
@@ -64,6 +66,7 @@ footer{border-top:1px solid var(--seam);margin-top:52px;padding:24px 0 44px;colo
 <meta name="twitter:description" content="OVERLORD-gated audit room for SHAMBA LUV.">
 <meta name="twitter:image" content="https://luv.pythai.net/gfx/og-card.png">
 <meta name="theme-color" content="#0a0610">
+<link rel="stylesheet" href="luv.gate.css?v=1">
 <link rel="stylesheet" href="/luvfoot.css?v=2">
 </head>
 <body>
@@ -76,7 +79,8 @@ footer{border-top:1px solid var(--seam);margin-top:52px;padding:24px 0 44px;colo
   </div>
 </header>
 
-<main class="wrap">
+<main class="wrap" id="lock-gate"><div class="door"><button class="sign" id="lockgate-connect" type="button">CONNECT</button><span id="lock-status" role="status"></span></div></main>
+<main class="wrap" id="lock-instructions" hidden>
   <h1>THE AUDIT ROOM</h1>
   <div class="sub">contract security — OVERLORD access</div>
   <span class="stamp">🛡 bankon.eth only</span>
@@ -151,6 +155,7 @@ footer{border-top:1px solid var(--seam);margin-top:52px;padding:24px 0 44px;colo
   <p class="lf-note">Disclosure: <a href="mailto:luv@pythai.net">luv@pythai.net</a>. OVERLORD access, not indexed, no findings served.</p>
 </div></footer>
 
-<script src="substrate/luv-lockgate.js?v=1"></script>
+<script src="luv.gate.js?v=2"></script>
+<script src="substrate/luv-lockgate.js?v=3"></script>
 </body>
 </html>

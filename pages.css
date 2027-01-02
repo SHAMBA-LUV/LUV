@@ -1,0 +1,18 @@
+/* pages.css: every page of the site beside a preview of the chosen one. */
+*{box-sizing:border-box;margin:0;padding:0}
+body{display:grid;grid-template-columns:330px minmax(0,1fr);height:100vh;background:#0b0712;color:#f7f2f9;font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+.list{overflow-y:auto;padding:22px 16px 40px;border-right:1px solid #2c1f45}
+h1,h2{font-family:"Iowan Old Style",Palatino,Georgia,serif;font-weight:500;line-height:1.2}h1{font-size:1.8rem;padding:0 10px}h2{font-size:1.15rem;color:#f5d689;margin:22px 10px 6px}
+.list p{color:#9b8bb0;padding:4px 10px 0}.list p span{display:inline;color:inherit;font-size:1em}
+ul{list-style:none}.list a{display:block;padding:9px 10px;border-radius:10px;color:inherit;text-decoration:none}
+.list a:hover{background:#150d22}.list a[aria-current]{background:#1d1330;box-shadow:inset 3px 0 #e3b25f}
+.list b{display:block;font-weight:600}.list span{display:block;color:#cfc2da;font-size:.92rem}
+code{font:.84rem ui-monospace,Menlo,Consolas,monospace;color:#9b8bb0;overflow-wrap:anywhere}
+details{margin:24px 10px 0}summary{cursor:pointer;min-height:40px;padding:8px 0;color:#cfc2da}.moved li{padding:6px 0;color:#9b8bb0;font-size:.9rem}
+.view{display:flex;flex-direction:column;min-width:0}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 16px;border-bottom:1px solid #2c1f45}.bar b{margin:0 auto 0 8px;font-weight:600}
+.bar button,.bar a{min-height:40px;padding:8px 16px;border:1px solid #2c1f45;border-radius:999px;background:none;color:#f7f2f9;font:inherit;line-height:1.4;text-decoration:none;cursor:pointer}
+.bar button:hover,.bar a:hover{border-color:#e3b25f}.bar button[aria-pressed=true]{background:#1d1330;border-color:#e3b25f;color:#f5d689}
+a:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid #3ff0b0;outline-offset:2px}
+.stage{flex:1;min-height:0;display:flex;justify-content:center;background:#050309}iframe{width:100%;height:100%;border:0;background:#0b0712}.stage.phone iframe{width:392px;border:solid #2c1f45;border-width:0 1px}
+@media (max-width:800px){body{display:block;height:auto}.list{border:0}.list p span,.view{display:none}}

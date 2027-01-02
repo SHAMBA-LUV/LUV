@@ -57,6 +57,7 @@ footer{margin-top:64px;border-top:1px solid var(--seam);padding:26px 0 44px}
 footer .wrap{display:flex;flex-wrap:wrap;gap:18px;align-items:center;font-family:var(--mono);font-size:12px;color:var(--dim)}
 footer a{text-decoration:none}
 footer .spacer{flex:1}
+.door{display:grid;place-items:center;min-height:62vh}.sign{min-height:64px;padding:16px 44px;border:1px solid #e3b25f;border-radius:999px;background:#150d22;color:#f5d689;font:600 1.35rem var(--sans);letter-spacing:.08em;cursor:pointer}.sign:hover{background:#1d1330;color:#fff}
 </style>
 
 <meta property="og:title" content="LP-LOCK — OVERLORD only — SHAMBA LUV">
@@ -74,6 +75,7 @@ footer .spacer{flex:1}
 <meta name="twitter:description" content="The LP-lock instructions are gated to the OVERLORD (bankon.eth) by the OVERLORD protocol. Every other wallet is directed to the live market.">
 <meta name="twitter:image" content="https://luv.pythai.net/gfx/og-card.png">
 <meta name="theme-color" content="#0a0610">
+<link rel="stylesheet" href="luv.gate.css?v=1">
 <link rel="stylesheet" href="/luvfoot.css?v=2">
 </head>
 <body>
@@ -88,19 +90,7 @@ footer .spacer{flex:1}
 </header>
 
 <!-- ═══ the gate (default) — OVERLORD only ═══ -->
-<main class="wrap" id="lock-gate">
-  <div class="gate">
-    <div class="sigil">⟁</div>
-    <h1>OVERLORD only</h1>
-    <div class="sub">The LP-lock is the OVERLORD's hand. By the <b>OVERLORD protocol</b>, these
-      instructions open only to <b>bankon.eth</b>. Connect to prove the hand.</div>
-    <button class="btn-primary" id="lockgate-connect" type="button">⟁ connect to verify</button>
-    <div class="status" id="lock-status"></div>
-    <div class="alt">Not the OVERLORD? You'll be sent to <a href="/">your own collection</a> — sign in and
-      your <b>1,000,000 LUV</b> arrives <b>one at a time</b>, on a steady beat. <b>Stay signed in to keep
-      it coming.</b> <em>thanks a million</em> ❤</div>
-  </div>
-</main>
+<main class="wrap" id="lock-gate"><div class="door"><button class="sign" id="lockgate-connect" type="button">CONNECT</button><span id="lock-status" role="status"></span></div></main>
 
 <!-- ═══ the instructions (revealed only for the OVERLORD) ═══ -->
 <main class="wrap paper" id="lock-instructions" hidden>
@@ -134,6 +124,7 @@ footer .spacer{flex:1}
   signs in-wallet.</p>
 
   <div class="links">
+    <a href="liqlock.html#desk"><b>Liquidity admin</b></a>
     <a href="contractaudit.html" rel="noopener">📄 the full runbook — OVERLORD only</a>
     <a href="https://etherscan.io/address/0xe07ACAde4bE2bbc264EA702880ed988EBae9B898#writeContract" rel="noopener">LUVLocker — Write ↗</a>
     <a href="https://etherscan.io/address/0x57D2085Aa859a145cB107845AD03c0eAAFBD8a31#readContract" rel="noopener">the pair — getReserves() ↗</a>
@@ -149,6 +140,7 @@ footer .spacer{flex:1}
   <p class="lf-note"></p>
 </div></footer>
 
-<script src="substrate/luv-lockgate.js?v=2"></script>
+<script src="luv.gate.js?v=2"></script>
+<script src="substrate/luv-lockgate.js?v=3"></script>
 </body>
 </html>
