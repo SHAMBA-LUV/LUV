@@ -66,14 +66,14 @@
   function mount() {
     const card = $("newpair"), box = $("newpair-body"); if (!card || box.childNodes.length) return;
     let P = PRESETS.paxg, O = null, seq = 0, busy = false, added = false, timer = null;
-    const tabs = el("div", "row"), amtIn = el("input", "inp"), lockOn = el("input"), days = el("input", "inp"), sum = el("div", "np-sum"), steps = el("ol", "np-steps"), note = el("p", "fine"), go = el("button", "act primary", "create the pair");
+    const tabs = el("div", "row"), amtIn = el("input", "inp"), lockOn = el("input"), days = el("input", "inp"), sum = el("div", "np-sum"), steps = el("ol", "np-steps"), note = el("p", "fine"), go = el("button", "act primary", "Create the pair");
     Object.values(PRESETS).forEach((p) => { const b = el("button", "act", `LUV / ${p.sym}`); b.type = "button"; b.setAttribute("aria-pressed", String(p === P));
       b.addEventListener("click", () => { if (busy) return; P = p; added = locked = false; amtIn.value = p.start; [...tabs.children].forEach((x) => x.setAttribute("aria-pressed", String(x === b))); label(); read(); }); tabs.append(b); });
     amtIn.type = "text"; amtIn.inputMode = "decimal"; amtIn.value = P.start; amtIn.id = "np-amt"; lockOn.type = "checkbox"; lockOn.checked = true; lockOn.id = "np-lock";
     days.type = "number"; days.min = "1"; days.max = String(MAX_DAYS); days.value = String(DEFAULT_DAYS); days.setAttribute("aria-label", "days to lock the new liquidity"); go.type = "button"; note.setAttribute("role", "status");
-    const al = el("label", "fine"); al.htmlFor = "np-amt"; const all = el("button", "act", "all I hold"); all.type = "button";
+    const al = el("label", "fine"); al.htmlFor = "np-amt"; const all = el("button", "act", "All I hold"); all.type = "button";
     all.addEventListener("click", () => { if (O && !busy) { amtIn.value = fmtUnits(O.have, P.dec); read(); } });
-    const buy = link("", ""); const label = () => { al.textContent = `${P.sym} to put in`; buy.textContent = `get ${P.sym} on Uniswap`; buy.href = `https://app.uniswap.org/swap?chain=mainnet&inputCurrency=ETH&outputCurrency=${P.a}`; };
+    const buy = link("", ""); const label = () => { al.textContent = `${P.sym} to put in`; buy.textContent = `Get ${P.sym} on Uniswap`; buy.href = `https://app.uniswap.org/swap?chain=mainnet&inputCurrency=ETH&outputCurrency=${P.a}`; };
     const r1 = el("div", "row"), r2 = el("div", "row"), ll = el("label", "fine", "lock the new liquidity for"); ll.htmlFor = "np-lock";
     r1.append(al, amtIn, all, buy); r2.append(lockOn, ll, days, el("span", "fine", "days"), go); box.append(tabs, r1, sum, steps, r2, note); label();
 
@@ -96,13 +96,13 @@
       const o = O; sum.replaceChildren(); steps.replaceChildren(); if (!o) return;
       const cell = (a, b, c) => { const x = el("div", "cell"); x.append(el("span", "label", a), el("span", "value goldc", b), el("span", "fine", c)); return x; };
       const v = n18(o.eth) * o.ethUsd, g = el("div", "grid");
-      const first = cell(`token 0 · ${o.luvFirst ? "LUV" : P.sym}`, "", ""), A = [`${num(n18(o.luv), 0)} LUV`, `worth ${usd(v)}`], B = [`${fmtUnits(o.amt, P.dec)} ${P.sym}`, `worth ${usd(v)}`], [x, y] = o.luvFirst ? [A, B] : [B, A];
+      const first = cell(`First token: ${o.luvFirst ? "LUV" : P.sym}`, "", ""), A = [`${num(n18(o.luv), 0)} LUV`, `worth ${usd(v)}`], B = [`${fmtUnits(o.amt, P.dec)} ${P.sym}`, `worth ${usd(v)}`], [x, y] = o.luvFirst ? [A, B] : [B, A];
       first.children[1].textContent = x[0]; first.children[2].textContent = x[1];
-      g.append(first, cell(`token 1 · ${o.luvFirst ? P.sym : "LUV"}`, y[0], y[1]), cell("the pair, both sides", usd(2 * v), `${(Number((added ? o.inLuv : o.after) * 1000n / CAP) / 10).toFixed(1)}% of the LUV this pool can hold`)); sum.append(g);
+      g.append(first, cell(`Second token: ${o.luvFirst ? P.sym : "LUV"}`, y[0], y[1]), cell("The pair, both sides", usd(2 * v), `${(Number((added ? o.inLuv : o.after) * 1000n / CAP) / 10).toFixed(1)}% of the LUV this pool can hold`)); sum.append(g);
       const at = el("p", "fine", o.exists ? "The pair exists: " : "The pair will be at "); at.append(link(`${EXPLORER}/address/${P.pair}`, P.pair)); sum.append(at);
       let next = false; for (const s of list(o)) { const li = el("li", s.d ? "done" : next ? "" : "next", s.t); if (s.d) li.append(el("span", "fine", " done")); else next = true; steps.append(li); }
       const left = list(o).filter((s) => !s.d).length;
-      go.textContent = !left ? "finished" : added ? `continue: ${left} to sign` : o.inLuv > 0n ? `add to the pair: ${left} to sign` : `create the pair: ${left} to sign`;
+      go.textContent = !left ? "Finished" : added ? `Continue: ${left} to sign` : o.inLuv > 0n ? `Add to the pair: ${left} to sign` : `Create the pair: ${left} to sign`;
       go.disabled = busy || !left || (!added && !!o.stop) || !daysOk();
       note.textContent = busy ? note.textContent : !left ? `LUV/${P.sym} is open.` : added ? "The liquidity is in. Continue with the lock." : o.stop || (!daysOk() ? `Choose 1 to ${MAX_DAYS} days.` : o.after > CAP / 2n ? "This fills more than half of what the pool can hold. When it is full, nobody can sell LUV into it." : "Both sides are worth the same at the price LUV has now in LUV/WETH. You can stop after any step and continue later.");
     }

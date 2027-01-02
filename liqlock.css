@@ -1,0 +1,40 @@
+/* liqlock.css: the lock page, on site.css. One question first (is the liquidity locked?), then the admin, then the proof. */
+.lq h1{font-size:clamp(2.1rem,4.8vw,3.4rem);margin:.15em 0 .3em;max-width:24ch}
+.lq h1 em{font-style:normal;color:var(--gold-2)} .lq h1.on em{color:var(--verified)}
+.lq .hero{padding:clamp(28px,5vw,56px) 0 12px}.lq .hero .wrap{display:block}
+.lq main{padding-bottom:12px}
+.lq .panel{border:1px solid var(--seam);border-radius:16px;background:var(--surface);padding:clamp(18px,3vw,28px);margin:18px 0;min-width:0;overflow-wrap:anywhere}
+.lq .panel>h2{font-size:1.55rem;margin:0 0 .35em}
+.lq .panel.admin{border-color:rgba(227,178,95,.55)}
+.lq .depth{margin:12px 0}.lq .stat{margin:20px 0 10px}.lq .panel .stat div{background:var(--ground)}
+.lq .stat b small{font-size:.62em;color:var(--muted)} .lq .stat .up{color:var(--verified)} .lq .stat .dn{color:#ff7b9c}
+.lq .fine,.lq .small{font-size:.92rem;color:var(--muted);margin:.5em 0}
+.lq .row,.lq .who-bar,.lq .sharerow,.lq .ctas,.lq .gatepick{display:flex;flex-wrap:wrap;gap:10px 12px;align-items:center}
+.lq .row{margin:12px 0}.lq .row .fine{margin:0}.lq .ctas{margin:16px 0 0}
+.lq [hidden]{display:none!important}
+.lq .act{display:inline-flex;align-items:center;min-height:44px;padding:9px 20px;border:1px solid var(--gold);border-radius:999px;background:transparent;color:var(--gold-2);font:600 1rem var(--sans);text-decoration:none;cursor:pointer}
+.lq .act:hover:not(:disabled){background:rgba(227,178,95,.14);color:#fff}.lq .act:disabled{opacity:.42;cursor:not-allowed}
+.lq .act.primary{background:var(--gold);color:#2a1d00}.lq .act.primary:hover:not(:disabled){background:var(--gold-2);color:#2a1d00}
+.lq .act[aria-pressed="true"]{background:rgba(227,178,95,.2);color:#fff}
+.lq .act.quiet{border-color:var(--seam);color:var(--ink-2)}
+.lq .inp{min-height:44px;width:8em;max-width:100%;padding:8px 12px;border:1px solid var(--seam);border-radius:10px;background:var(--ground);color:var(--ink);font:1rem var(--sans);font-variant-numeric:tabular-nums;color-scheme:dark}
+.lq .inp[type=date]{width:11em}.lq .inp:focus-visible{outline:2px solid var(--verified);outline-offset:2px}.lq select.inp{width:auto;text-overflow:ellipsis}
+.lq input[type=checkbox]{width:20px;height:20px;accent-color:var(--gold)}
+.lq .sim{font-size:.92rem;color:var(--muted)}.lq .sim.ok{color:var(--verified)}.lq .sim.no{color:#ff9db3}
+.lq .state-ok{color:var(--verified)}.lq .state-warn{color:var(--gold-2)}.lq .state-muted{color:var(--muted)}
+/* one lock in the admin */
+.lq .opt{padding:16px 0;border-top:1px solid var(--seam)}.lq .opt .t{font-size:1.1rem;font-weight:600}.lq .opt .t small{display:none}
+.lq .opt .d{color:var(--ink-2);font-size:.98rem;margin:.25em 0 0;max-width:var(--measure)}
+.lq .more{border-top:1px solid var(--seam)}.lq .ctas+.more{margin-top:20px}.lq .panel>.more:last-child,.lq #opts>.more:last-child{margin-bottom:-12px}.lq .small{max-width:none}.lq .more>summary{cursor:pointer;min-height:44px;padding:12px 0;color:var(--ink-2);font-weight:600}.lq .more>summary:hover{color:#fff}.lq .more .opt:first-of-type{border-top:0;padding-top:0}
+.lq .txlog{font-size:.94rem;color:var(--ink-2)}.lq .txlog>div{padding:8px 0;border-top:1px solid var(--seam)}
+/* the locks */
+.lq .locks{width:100%;border-collapse:collapse}.lq .locks th{font-weight:500;color:var(--muted);font-size:.92rem}.lq .locks th,.lq .locks td{text-align:left;padding:12px 12px 12px 0;border-bottom:1px solid var(--seam);vertical-align:top}
+.lq .locks tr:last-child td{border-bottom:0}.lq .locks small{display:block;color:var(--muted);font-size:.86rem}
+@media (max-width:640px){.lq .locks thead{display:none}.lq .locks tr{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;padding:12px 0;border-bottom:1px solid var(--seam)}.lq .locks tr:last-child{border-bottom:0}.lq .locks td{border:0;padding:0}.lq .stat{grid-template-columns:1fr 1fr}.lq .stat div{padding:12px}.lq .stat b{font-size:1.2rem}}
+/* the figures of a new pair */
+.lq .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;margin:16px 0}.lq .cell{border:1px solid var(--seam);border-radius:12px;background:var(--ground);padding:14px 16px;min-width:0}
+.lq .cell .label{display:block;color:var(--muted);font-size:.9rem}.lq .cell .value{display:block;font:500 1.25rem var(--serif);color:var(--gold-2);margin:2px 0}.lq .cell .fine{display:block;margin:0}
+.np-steps{margin:16px 0;padding-left:1.5em;line-height:1.9;color:var(--ink-2)}.np-steps .done{color:var(--muted)}.np-steps .done span{color:var(--verified)}.np-steps .next{color:var(--ink);font-weight:600}
+/* facts, contracts and transactions */
+.lq .trailrow{padding:12px 0;border-top:1px solid var(--seam)}.lq .trailrow:first-child{border-top:0}.lq .trailrow .what{display:block;color:var(--ink-2)}.lq .trailrow .who{display:block;color:var(--muted);font-size:.94rem}
+.lq #desk,.lq #newpair,.lq #addliq,.lq #locks,.lq #token,.lq #share,.lq details{scroll-margin-top:76px}

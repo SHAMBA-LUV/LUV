@@ -89,6 +89,7 @@ const pad = (v) => (typeof v === "bigint" ? v.toString(16) : String(v).toLowerCa
 const short = (a) => a.slice(0, 6) + "…" + a.slice(-4);
 const same = (a, b) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
 const utc = (t) => new Date(t * 1000).toUTCString().replace(" GMT", " UTC");
+const date = (t) => new Date(t * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 const day = (t) => new Date(t * 1000).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" });
 
 async function rpc(method, params) {
@@ -114,7 +115,7 @@ function fmt18(v, places = 6) {
   const frac = (v % 10n ** 18n).toString().padStart(18, "0").slice(0, places);
   return `${neg ? "-" : ""}${whole}${places ? "." + frac : ""}`;
 }
-const lp = (v) => `${fmt18(v, v < 10n ** 18n ? 6 : 3)} LP`;
+const lp = (v) => `${(Number(v / 10n ** 12n) / 1e6).toLocaleString("en-US", { maximumFractionDigits: v < 10n ** 18n ? 6 : 2 })} LP`;
 
 // v7 (2026-12-31): the locker takes any token, so the page can lock gold and bitcoin as well as LP.
 // Symbol and decimals were read from each contract on Ethereum on 2026-12-31 (symbol(), decimals()).
@@ -188,42 +189,27 @@ async function refresh() {
     LOCKS = await readLocks();
     const [inLocker] = words(await call(LOCKER, SEL.total_locked + pad(PAIR)));
     const [supply] = words(await call(PAIR, SEL.totalSupply));
-    const [treasuryLP] = words(await call(PAIR, SEL.balanceOf + pad(TREASURY)));
     const circulating = supply - 1000n; // MINIMUM_LIQUIDITY is burned at pair creation
 
     const live = LOCKS.filter((l) => !l.withdrawn && same(l.token, PAIR));
-    const under = live.filter((l) => l.isLocked).reduce((s, l) => s + l.amount, 0n);
-    const matured = live.filter((l) => !l.isLocked).reduce((s, l) => s + l.amount, 0n);
-    const pctOf = (v) => circulating > 0n ? Number(v) / Number(circulating) * 100 : 0;
-    const pctTxt = (p) => p === 0 ? "0 %" : p < 0.01 ? `${p.toExponential(1)} %` : `${p.toFixed(2)} %`;
-
-    // the headline is the chain's word, in every state
-    const h1 = $("s-h1");
-    if (matured > 0n) h1.innerHTML = "The lock has <em>matured</em>.<br>The liquidity is still in the locker.";
-    else if (under > 0n) h1.innerHTML = "The liquidity is <em>locked</em>.<br>Check it yourself.";
-    else if (LOCKS.length) h1.innerHTML = "The liquidity was <em>redeemed</em>.<br>Check it yourself.";
-    $("s-locked").textContent = lp(under);
-    $("s-matured").textContent = lp(matured);
-    $("s-pct").textContent = pctTxt(pctOf(under));
-    $("s-locks").textContent = String(LOCKS.length);
-    $("s-treasury").textContent =
-      `In the locker, exactly: ${inLocker} LP wei (${pctTxt(pctOf(inLocker))} of all withdrawable LP) — ` +
-      `${under} under lock, ${matured} matured and claimable by the beneficiary. ` +
-      `The treasury wallet holds ${fmt18(treasuryLP, 3)} LP outside the locker (${treasuryLP} wei).`;
-    $("s-read").textContent = `read live from Ethereum at block ${block.toLocaleString("en-US")}, ${utc(NOW)} — refreshes every minute`;
-
-    // the maturity notice — only while something has matured and is still in the locker
-    const m = $("maturity");
-    m.hidden = matured === 0n;
-    if (matured > 0n) {
-      const ml = live.filter((l) => !l.isLocked);
-      $("m-what").innerHTML = "";
-      $("m-what").append(
-        el("b", null, `${ml.length === 1 ? "Lock" : "Locks"} ${ml.map((l) => "#" + l.id).join(" and ")} matured on ${day(Math.max(...ml.map((l) => l.unlockAt)))}`),
-        ` and ${ml.length === 1 ? "has" : "have"} been neither withdrawn nor extended. ${lp(matured)} — ` +
-        `${pctTxt(pctOf(matured))} of all withdrawable LP — is still in the locker, claimable by the beneficiary ` +
-        `${short(ml[0].beneficiary)} alone.`);
-    }
+    const sumOf = (a) => a.reduce((t, l) => t + l.amount, 0n);
+    const locked = live.filter((l) => l.isLocked), ended = live.filter((l) => !l.isLocked);
+    const pct = circulating > 0n ? Number(inLocker * 10000n / circulating) / 100 : 0;
+    // the headline is the chain's word; the larger part says what the state is, a test lock does not
+    const on = sumOf(locked) > sumOf(ended), none = !live.length, h1 = $("s-h1"), said = on ? locked : ended;
+    const at = said.length ? said.reduce((m, l) => (l.amount > m.amount ? l : m)).unlockAt : 0;
+    h1.classList.toggle("on", on);
+    h1.innerHTML = none ? "The liquidity has been <em>taken out</em>." : on ? "The liquidity is <em>locked</em>." : "The lock has <em>ended</em>. The liquidity is still inside.";
+    $("s-say").textContent = none ? "The one who locked it took it back after the lock ended." : on ? "Nobody can move it before the date below, not even the team that locked it."
+      : "Until it is extended, bankon.eth can take it out at any time. Nobody else can.";
+    $("s-pct").textContent = `${pct.toLocaleString("en-US", { maximumFractionDigits: 2 })}%`;
+    $("s-lp").textContent = `of the pair's tokens are in the locker: ${lp(inLocker)}`;
+    const gap = (on ? (at - NOW) / DAY : (NOW - at) / DAY);
+    $("s-date").textContent = none ? "none" : date(at);
+    $("s-date-what").textContent = none ? "no lock is open" : on ? `it opens, in ${Math.ceil(gap)} days` : `it ended, ${Math.floor(gap)} days ago`;
+    $("s-read").textContent = `Read from Ethereum by your browser at block ${block.toLocaleString("en-US")}, ${utc(NOW).slice(17, 22)} UTC. Updates every minute.`;
+    $("maturity").hidden = !ended.length;
+    if (ended.length) $("m-what").textContent = `${ended.length === 1 ? "Lock" : "Locks"} ${ended.map((l) => l.id).join(" and ")} ended on ${date(Math.max(...ended.map((l) => l.unlockAt)))}, and ${lp(sumOf(ended))} is still in the locker.`;
 
     renderLocks(LOCKS);
     const key = LOCKS.map((l) => `${l.id}:${l.withdrawn}:${l.isLocked}:${l.unlockAt}`).join("|") + "|" + ACCOUNT;
@@ -235,30 +221,19 @@ async function refresh() {
 }
 
 function renderLocks(locks) {
-  const box = $("locks");
-  box.replaceChildren();
-  if (!locks.length) { box.append(el("p", "fine", "no locks yet")); return; }
-  for (const l of locks) {
-    const head = el("div", "head");
-    head.append(el("span", "dot"), el("span", "kicker", `LOCK #${l.id}`));
-    head.append(el("span", l.withdrawn ? "net state-muted" : l.isLocked ? "net state-ok" : "net state-warn",
-      l.withdrawn ? "redeemed (withdrawn)" : l.isLocked ? "🔒 LOCKED" : "⏳ MATURED — in the locker, claimable"));
-    box.append(head);
-    const grid = el("div", "grid");
-    const cell = (label, value, cls) => {
-      const c = el("div", "cell");
-      c.append(el("span", "label", label), el("span", "value " + (cls || ""), value));
-      return c;
-    };
-    const overdue = !l.isLocked && !l.withdrawn ? ((NOW - l.unlockAt) / DAY).toFixed(1) + " d ago" : null;
-    grid.append(
-      cell("Amount", amt(l.token, l.amount), "green"),
-      cell(l.isLocked ? "Opens" : "Opened", day(l.unlockAt)),
-      cell(l.isLocked ? "Days left" : "Matured", l.isLocked ? (Number(l.secsLeft) / DAY).toFixed(1) : overdue || "—", "big goldc"),
-      cell("Gates", l.blocksLeft > 0n ? "time + block height" : "time"));
-    box.append(grid);
-    box.append(el("p", "fine", `Exactly ${l.amount} ${same(l.token, PAIR) ? "LP wei" : "base units of " + ((tokenOf(l.token) || {}).sym || l.token)} · beneficiary ${l.beneficiary} · unlock ${utc(l.unlockAt)}`));
+  const box = $("locks"); box.replaceChildren();
+  if (!locks.length) { box.append(el("p", "fine", "No locks yet.")); return; }
+  const t = el("table", "locks"), head = el("thead"), hr = el("tr"), body = el("tbody");
+  ["Lock", "Holds", "State", "Date"].forEach((x) => hr.append(el("th", null, x))); head.append(hr);
+  for (const l of [...locks].sort((a, b) => (a.amount < b.amount ? 1 : -1))) {
+    const r = el("tr"), cell = (txt, sub, cls) => { const c = el("td", cls, txt); if (sub) c.append(el("small", null, sub)); r.append(c); };
+    cell(`Lock ${l.id}`, l.amount < 10n ** 16n && same(l.token, PAIR) ? "a first small test" : same(l.token, PAIR) ? "LUV/WETH" : "");
+    cell(amt(l.token, l.amount), `for ${same(l.beneficiary, TREASURY) ? "bankon.eth" : short(l.beneficiary)}`);
+    cell(l.withdrawn ? "Taken out" : l.isLocked ? "Locked" : "Ended, still inside", "", l.withdrawn ? "state-muted" : l.isLocked ? "state-ok" : "state-warn");
+    cell(date(l.unlockAt), l.withdrawn ? "" : l.isLocked ? `opens in ${Math.ceil(Number(l.secsLeft) / DAY)} days` : `${Math.floor((NOW - l.unlockAt) / DAY)} days ago`);
+    body.append(r);
   }
+  t.append(head, body); box.append(t);
 }
 
 /* ── the beneficiary's desk ─────────────────────────────────────────────────── */
@@ -271,7 +246,7 @@ function option(title, tag, desc, controls, sim) {
   const t = el("div", "t", title); t.append(el("small", null, tag));
   o.append(t, el("div", "d", desc));
   const row = el("div", "row"); controls.forEach((c) => row.append(c));
-  const s = el("span", "sim", "simulating…"); row.append(s);
+  const s = el("span", "sim", "checking…"); row.append(s);
   o.append(row);
   if (sim) SIMS.push(Object.assign({ node: s }, sim));
   return o;
@@ -288,45 +263,22 @@ async function renderDesk() {
   const live = LOCKS.filter((l) => !l.withdrawn);
   if (!live.length) box.append(el("p", "fine", "No open locks: every lock has been redeemed. Lock afresh below."));
 
-  for (const l of live) {
-    const mine = same(ACCOUNT, l.beneficiary);
-    const h = el("div", "head"); h.append(el("span", "kicker", `LOCK #${l.id} · ${amt(l.token, l.amount)} · ${l.isLocked ? "locked to " + day(l.unlockAt) : "matured " + day(l.unlockAt)}`));
-    box.append(h);
-
-    // 1 · redeem
-    box.append(option("Redeem", "withdraw(" + l.id + ")",
-      l.isLocked ? `Opens ${utc(l.unlockAt)}. Until then nobody can redeem it — the beneficiary included.`
-                 : `The ${same(l.token, PAIR) ? "LP" : (tokenOf(l.token) || {}).sym || "token"} returns to the beneficiary ${short(l.beneficiary)}, to the last unit. The lock is closed for good; continuing afterwards means a new lock (below).`,
-      [button("redeem", false, mine && !l.isLocked, (b) => send(b, SEL.withdraw + pad(l.id), `redeem lock #${l.id}`))],
-      { from: l.beneficiary, data: () => SEL.withdraw + pad(l.id) }));
-
-    // 2 · continue: +90 days on the current maturity
-    const plus90 = l.unlockAt + DEFAULT_DAYS * DAY;
-    const stillPast = plus90 <= NOW;
-    box.append(option("Continue — extend 90 days", "extend_default(" + l.id + ")",
-      `New maturity ${utc(plus90)}. Extensions add to the current maturity, not to today, so extending late never shortens a lock.` +
-      (stillPast ? " That date is already past: the lock would stay matured — use a longer extension below." : ""),
-      [button("extend +90 d", true, mine && !stillPast, (b) => send(b, SEL.extend_default + pad(l.id), `extend lock #${l.id} to ${day(plus90)}`))],
-      { from: l.beneficiary, data: () => SEL.extend_default + pad(l.id) }));
-
-    // 3 · continue: any length, from the current maturity
-    const inp = el("input", "inp"); inp.type = "number"; inp.min = "1"; inp.max = String(MAX_DAYS); inp.step = "1";
-    // default: ninety days from today, expressed as days past the current maturity
-    inp.value = String(l.isLocked ? 365 : Math.ceil((NOW - l.unlockAt) / DAY) + DEFAULT_DAYS);
-    const target = () => l.unlockAt + Math.max(0, Math.floor(Number(inp.value) || 0)) * DAY;
-    const lbl = el("span", "fine", ""); lbl.style.margin = "0";
-    const btn = button("extend", false, false, (b) => send(b, SEL.extend_by + pad(l.id) + pad(BigInt(Math.floor(Number(inp.value)) * DAY)), `extend lock #${l.id} to ${day(target())}`));
-    const sync = () => {
-      const t = target(), ok = t > NOW && Number(inp.value) >= 1;
-      lbl.textContent = `days past the current maturity → ${ok ? utc(t) : "still in the past — the contract would accept it, this page will not send it"}`;
-      btn.disabled = !(mine && ok);
-    };
-    inp.addEventListener("input", () => { sync(); resimulate(); });
-    sync();
-    box.append(option("Continue — extend by any length", "extend_by(" + l.id + ", days × 86400)",
-      "Up to the 200-year horizon. The contract accepts an extension whose new date is still in the past (it can only refuse a shorter one); this page refuses to send one, so an extension always re-locks.",
-      [inp, lbl, btn],
-      { from: l.beneficiary, data: () => SEL.extend_by + pad(l.id) + pad(BigInt(Math.max(1, Math.floor(Number(inp.value) || 1)) * DAY)) }));
+  const big = [...live].sort((a, b) => (a.amount < b.amount ? 1 : -1));
+  for (const l of big) {
+    const mine = same(ACCOUNT, l.beneficiary), dust = same(l.token, PAIR) && l.amount < 10n ** 16n;
+    let host = box; if (dust) { host = el("details", "more"); host.append(el("summary", null, `Lock ${l.id}, the small test: ${amt(l.token, l.amount)}`)); box.append(host); }
+    // extend: pick the day it opens. The contract adds to the old date, so the page works out the difference.
+    const iso = (t) => new Date(t * 1000).toISOString().slice(0, 10), from = Math.max(NOW, l.unlockAt);
+    const inp = el("input", "inp"); inp.type = "date"; inp.min = iso(from + DAY); inp.setAttribute("aria-label", "lock until"); inp.value = iso(from + (DEFAULT_DAYS + 1) * DAY);
+    const target = () => Date.parse(inp.value + "T00:00:00Z") / 1000, add = () => BigInt(Math.max(1, target() - l.unlockAt || 1));
+    const btn = button("Extend", true, false, (b) => send(b, SEL.extend_by + pad(l.id) + pad(add()), `Extend lock ${l.id} to ${date(target())}`));
+    const sync = () => { const t = target(); btn.disabled = !(mine && t > from); btn.textContent = t > from ? `Lock until ${date(t)}` : "Choose a later day"; };
+    const quick = [["90 days", DEFAULT_DAYS + 1], ["6 months", 184], ["1 year", 366]].map(([t, d]) => { const b = button(t, false, true, () => { inp.value = iso(from + d * DAY); sync(); resimulate(); }); b.classList.add("quiet"); return b; });
+    inp.addEventListener("input", () => { sync(); resimulate(); }); sync();
+    host.append(option(dust ? "Extend" : `Extend lock ${l.id}: ${amt(l.token, l.amount)}`, "", `${l.isLocked ? "Locked until" : "It ended on"} ${date(l.unlockAt)}. Choose how long from ${l.isLocked ? "then" : "today"}, or any day. It can be made longer later, never shorter.`,
+      [...quick, inp, btn], { from: l.beneficiary, data: () => SEL.extend_by + pad(l.id) + pad(add()) }));
+    if (!l.isLocked) { const out = el("details", "more"); out.append(el("summary", null, "Take it out instead"), option("Take it out of the locker", "", `All ${amt(l.token, l.amount)} goes back to ${same(l.beneficiary, TREASURY) ? "bankon.eth" : short(l.beneficiary)} and this lock closes for good. Locking again means a new lock.`,
+      [button(`Take out lock ${l.id}`, false, mine, (b) => send(b, SEL.withdraw + pad(l.id), `Take out lock ${l.id}`))], { from: l.beneficiary, data: () => SEL.withdraw + pad(l.id) })); host.append(out); }
   }
 
   // 4 · lock afresh — open to any LP holder, the beneficiary included
@@ -334,18 +286,14 @@ async function renderDesk() {
   const [bal] = words(await call(PAIR, SEL.balanceOf + pad(holder)));
   ACCOUNT_LP = ACCOUNT ? bal : 0n;
   const dInp = el("input", "inp"); dInp.type = "number"; dInp.min = "1"; dInp.max = String(MAX_DAYS); dInp.value = String(DEFAULT_DAYS);
-  const lockBtn = button("approve + lock", true, !!ACCOUNT && bal > 0n, (b) => lockAfresh(b, bal, Number(dInp.value)));
-  const lh = el("div", "head"); lh.append(el("span", "kicker", "LOCK AFRESH")); box.append(lh);
-  box.append(option("Lock", "approve(locker) → lock_for(pair, amount, days, self)",
-    `Any LP holder can lock their own LP here, for 1 day to 200 years; the beneficiary is the one who locks. ` +
-    `${ACCOUNT ? "Your wallet" : "The treasury wallet"} holds ${lp(bal)} outside the locker` +
-    (bal === 0n ? " — redeem first, or add liquidity, to have something to lock." : " — all of it would be locked.") +
-    " Two signatures: the approval, then the lock.",
+  const lockBtn = button("Lock", true, !!ACCOUNT && bal > 0n, (b) => lockAfresh(b, bal, Number(dInp.value)));
+  const other = el("details", "more"); other.append(el("summary", null, "Lock something else: pool tokens, gold or bitcoin")); box.append(other);
+  other.append(option("Pool tokens in this wallet", "approve(locker) → lock_for(pair, amount, days, self)",
+    bal === 0n ? "This wallet holds no LUV/WETH pool tokens outside the locker." : `This wallet holds ${lp(bal)}. All of it is locked. Two signatures: the approval, then the lock.`,
     [dInp, el("span", "fine", "days"), lockBtn], null));
-  box.lastChild.querySelector(".sim").textContent = bal > 0n ? "simulated at signing time" : "nothing to lock yet";
+  other.lastChild.querySelector(".sim").textContent = "";
 
   // 5 · lock gold or bitcoin — the same locker, another token (v7)
-  const gh = el("div", "head"); gh.append(el("span", "kicker", "LOCK GOLD OR BITCOIN")); box.append(gh);
   const tSel = el("select", "inp");
   for (const t of TOKENS) { const op = el("option", null, t.what); op.value = t.a; tSel.append(op); }
   const aInp = el("input", "inp"); aInp.type = "text"; aInp.inputMode = "decimal"; aInp.placeholder = "amount"; aInp.autocomplete = "off";
@@ -353,7 +301,7 @@ async function renderDesk() {
   const again = el("input", "inp"); again.type = "text"; again.inputMode = "numeric"; again.placeholder = "type the days again"; again.autocomplete = "off";
   const gLbl = el("span", "fine", "");
   tSel.style.width = "auto"; again.style.width = "11em";
-  const gBtn = button("approve + lock", true, !!ACCOUNT, (b) => lockToken(b, tSel.value, aInp.value, Number(gDays.value), again.value));
+  const gBtn = button("Lock", true, !!ACCOUNT, (b) => lockToken(b, tSel.value, aInp.value, Number(gDays.value), again.value));
   const preset = (label, d) => button(label, false, true, () => { gDays.value = String(d); gSync(); });
   let gHeld = null;
   const gSync = () => {
@@ -371,12 +319,10 @@ async function renderDesk() {
   };
   tSel.addEventListener("change", gRead);
   [gDays, again].forEach((x) => x.addEventListener("input", gSync));
-  box.append(option("Lock gold or bitcoin", "approve(locker) → lock_for(token, amount, days, self)",
-    "The locker holds any token, not only LP. Choose the token, write the amount, choose the term. " +
-    "The one who locks is the beneficiary: only that address can extend the lock, or take the tokens back when it opens. " +
-    "Two signatures: the approval, then the lock. Nothing is sent before it has been simulated against Ethereum.",
+  other.append(option("Gold or bitcoin", "approve(locker) → lock_for(token, amount, days, self)",
+    "Choose the token, the amount and the term. Only this wallet can extend the lock, or take the tokens back when it opens. Two signatures: the approval, then the lock.",
     [tSel, aInp, preset("7 years", YEARS7), preset("140 years", YEARS140), gDays, el("span", "fine", "days"), again, gBtn, gLbl], null));
-  box.lastChild.querySelector(".sim").textContent = "simulated at signing time";
+  other.lastChild.querySelector(".sim").textContent = "";
   gRead();
 
   resimulate();
@@ -389,7 +335,7 @@ function resimulate() {
     for (const s of SIMS) {
       const r = await simulate(s.from, s.data(), s.to);
       s.node.className = "sim " + (r.ok ? "ok" : "no");
-      s.node.textContent = (r.ok ? "✓ simulated as the beneficiary: " : "✗ simulated as the beneficiary: ") + r.why;
+      s.node.textContent = r.ok ? "✓ Ethereum would accept this" : "✗ " + r.why;
     }
   }, 250);
 }
@@ -404,7 +350,7 @@ async function gate(account, isOverlord) {
   ACCOUNT = isOverlord ? account : null; DESK_KEY = "";
   $("admin").hidden = $("addliq").hidden = !isOverlord;
   $("connect").hidden = isOverlord;
-  if (!isOverlord) { $("opts").replaceChildren(); $("add-body").replaceChildren(); SIMS.length = 0; $("gate-what").hidden = false; $("who").textContent = "Closed."; return; }
+  if (!isOverlord) { $("opts").replaceChildren(); $("add-body").replaceChildren(); SIMS.length = 0; $("gate-what").hidden = false; $("who").textContent = ""; return; }
   $("gate-what").hidden = true; $("who").textContent = "bankon.eth recognized. Reading the locks…";
   await refresh(); await showRoles();
   if (location.hash === "#desk") $("desk").scrollIntoView();
@@ -483,19 +429,7 @@ async function showRoles() {
   if (!ACCOUNT) return;
   const [lpBal] = words(await call(PAIR, SEL.balanceOf + pad(ACCOUNT)));
   const [luvBal] = words(await call(LUV, SEL.balanceOf + pad(ACCOUNT)));
-  const ids = words(await call(LOCKER, SEL.locks_of + pad(ACCOUNT))).slice(2).map(String);
-  const live = LOCKS.filter((l) => same(l.beneficiary, ACCOUNT) && !l.withdrawn);
-  const lockedLp = live.filter((l) => same(l.token, PAIR)).reduce((t, l) => t + l.amount, 0n);   // v7: LP only; other tokens are listed by the desk
-  const roles = [];
-  if (lockedLp > 0n) roles.push(`LP OWNER — ${lp(lockedLp)} in the locker (lock${live.length > 1 ? "s" : ""} ${live.filter((l) => same(l.token, PAIR)).map((l) => "#" + l.id).join(", ")})`);
-  if (lpBal > 0n) roles.push(`LP OWNER — ${lp(lpBal)} in your wallet, unlocked`);
-  if (ids.length && !live.length) roles.push(`past beneficiary of lock${ids.length > 1 ? "s" : ""} #${ids.join(", #")} (redeemed)`);
-  if (luvBal > 0n) roles.push(`LUV holder — ${fmt18(luvBal, 0)} LUV`);
-  const who = $("who"); who.replaceChildren();
-  who.append(el("b", null, short(ACCOUNT)), " · ");
-  if (!roles.length) who.append("no LP, no lock, no LUV yet — every option is visible; add liquidity below to become an LP owner");
-  roles.forEach((r, i) => { if (i) who.append(" · "); who.append(el("span", r.startsWith("LP OWNER") ? "state-ok" : "state-muted", r)); });
-  if (live.length) who.append(el("div", "fine", "Your locks' options above are armed: redeem at maturity, or continue by extending."));
+  const who = $("who"); who.replaceChildren(el("b", null, "bankon.eth"), ` connected. It holds ${(Number(luvBal / 10n ** 18n) / 1e15).toLocaleString("en-US", { maximumFractionDigits: 2 })} quadrillion LUV${lpBal > 0n ? ` and ${lp(lpBal)} outside the locker` : ""}.`);
   renderAdd();
 }
 
@@ -517,12 +451,12 @@ async function renderAdd() {
   const days = el("input", "inp"); days.type = "number"; days.min = "1"; days.max = String(MAX_DAYS); days.value = String(DEFAULT_DAYS);
   const slip = el("input", "inp"); slip.type = "number"; slip.min = "1"; slip.max = "50"; slip.value = "10"; slip.style.width = "5em";
   const mode = el("select", "inp"); mode.style.width = "auto";
-  [["keep", "keep the LP — unlocked, in my wallet"], ["lock", "add, then lock it (optional lock)"], ["force", "forced lock — one transaction, the LP never touches my wallet"]]
+  [["keep", "keep the pool tokens in this wallet"], ["lock", "then lock them"], ...(ZAP ? [["force", "lock them in the same transaction"]] : [])]
     .forEach(([v, t]) => { const o = el("option", null, t); o.value = v; mode.append(o); });
   const out = el("div", "d");
   const go = button("add liquidity", true, false, (b) => addLiquidity(b, eth.value, Number(days.value), Number(slip.value), mode.value));
   const row1 = el("div", "row"); row1.append(eth, el("span", "fine", "ETH  +  the matching LUV"), slip, el("span", "fine", "% slippage"));
-  const row2 = el("div", "row"); row2.append(mode, days, el("span", "fine", "days locked"), go);
+  const dl = el("span", "fine", "days"), row2 = el("div", "row"); row2.append(mode, days, dl, go);
   box.append(row1, row2, out);
   const sync = () => {
     let e = 0n; try { e = toWei(eth.value); } catch (_) {}
@@ -531,18 +465,13 @@ async function renderAdd() {
     days.disabled = m === "keep";
     const taxed = m === "force" ? (FEE.zap ? 0 : 2) : (FEE.you ? 0 : 1);
     const lines = [
-      `Adds ${fmt18(e, 4)} ETH and about ${fmt18(luv, 0)} LUV (+ headroom for the fee; what the router does not take comes back) at the pool's ratio right now.`,
-      taxed === 0 ? "No transfer fee on this path: the sender is fee-exempt." :
-        `LUV is fee-on-transfer: about 5% of the LUV leg goes to the token's fee (3% to holders, 1% to liquidity, 1% to the team)${taxed === 2 ? ", charged twice on the zap path (you → zap, zap → pair) unless the token owner exempts the zap" : ""}. The matching share of the ETH leg stays in the pool, deepening it. Your LP reflects what the pair actually received.`,
-      m === "keep" ? "Two signatures at most: approve LUV for the router (once), then add. The LP lands in your wallet, unlocked: you may lock it later here." :
-      m === "lock" ? `Up to four signatures: approve LUV, add, approve the LP for the locker, lock for ${days.value} days. Optional means optional: until the last signature the LP is in your wallet and you may stop.` :
-        (ZAP ? `Two signatures: approve LUV for the zap (once), then one transaction that adds and locks for ${days.value} days. The LP goes from the pair straight into the lock, with you as the beneficiary.` :
-               "Not available yet: the zap contract (liquidity_zap) is written and tested on a mainnet fork against this pair and this locker, and waits for the OVERLORD's deploy signature. Until then, use \"add, then lock\"."),
-      m !== "keep" ? `Redemption from maturity: after ${days.value} days the lock appears in the desk above for you alone — redeem it (the LP comes back, to the wei) or continue it (extend from the old maturity). Nobody can open it early, you included.` : "",
-    ].filter(Boolean);
-    out.replaceChildren(...lines.map((t) => el("p", "body", t)));
+      `Adds ${fmt18(e, 4)} ETH and about ${Number(luv / 10n ** 18n).toLocaleString("en-US")} LUV, at the pool's ratio now. What is not used comes back.` + (taxed ? ` The LUV pays its 5% fee${taxed === 2 ? " twice" : ""}.` : ""),
+      m === "lock" ? `Up to four signatures. They stay locked for ${days.value} days, and only this wallet can take them out after that.` : m === "force" ? "Two signatures." : "Up to two signatures. They can be locked later.",
+    ];
+    out.replaceChildren(...lines.map((t) => el("p", "fine", t)));
+    dl.hidden = days.hidden = m === "keep";
     go.disabled = !ACCOUNT || e === 0n || (m === "force" && !ZAP);
-    go.textContent = !ACCOUNT ? "connect to add" : m === "force" ? "add + lock (one tx)" : m === "lock" ? "add, then lock" : "add liquidity";
+    go.textContent = !ACCOUNT ? "connect to add" : m === "force" ? "Add and lock" : m === "lock" ? "Add, then lock" : "Add";
   };
   [eth, days, slip, mode].forEach((x) => x.addEventListener("input", sync));
   sync();
@@ -618,6 +547,10 @@ function mountStatic() {
   GATE.on(gate);
 }
 
-mountStatic();
+function openTo() {
+  const t = location.hash.length > 1 && document.getElementById(location.hash.slice(1)), d = t && t.closest("details");
+  if (d) { d.open = true; t.scrollIntoView(); }
+}
+mountStatic(); openTo(); addEventListener("hashchange", openTo);
 refresh().then(() => GATE.quiet());
 setInterval(refresh, 60_000);

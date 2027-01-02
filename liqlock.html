@@ -5,110 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>LUV cockpit: liquidity lock, price, market cap · SHAMBA LUV</title>
 <meta name="description" content="Live from Ethereum: the LUV/WETH liquidity lock and its owner options, the 1T LUV quote and how it is derived, pair reserves and market cap.">
-<style>
-/* high-contrast dark — solid grounds, near-white text, no translucency games */
-:root{
-  --ink:#ffffff; --muted:#cfc9dc; --gold:#ffd166; --pink:#ff8fb3;
-  --green:#3ff0b0; --bad:#ff7b7b;
-  --mono:ui-monospace,Menlo,Consolas,monospace;
-}
-*{margin:0;padding:0;box-sizing:border-box}
-body{
-  background:#0c0814;
-  color:var(--ink); font:17px/1.65 system-ui,-apple-system,sans-serif; padding-bottom:90px;
-}
-.wrap{max-width:1080px;margin:0 auto;padding:0 18px}
-.card{
-  margin:1.4rem auto; padding:24px 26px; border-radius:18px; background:#171126;
-  border:1px solid rgba(255,209,102,.45);
-  box-shadow:0 12px 34px rgba(0,0,0,.5);
-}
-.head{display:flex;align-items:center;gap:.55em;margin-bottom:.9em}
-.dot{width:9px;height:9px;border-radius:50%;background:var(--green);box-shadow:0 0 10px var(--green);flex:none}
-.kicker{font-family:var(--mono);font-size:.78rem;letter-spacing:.2em;color:var(--gold);font-weight:700}
-.net{margin-left:auto;font-family:var(--mono);font-size:.78rem;color:var(--muted)}
-h1{font-size:1.7rem;line-height:1.25;font-weight:800;margin-bottom:.4em;color:#fff}
-h1 em{font-style:normal;color:var(--gold)}
-.lede{color:#e9e5f2;font-size:1rem;max-width:72ch}
-.grid{display:flex;flex-wrap:wrap;gap:10px;margin:1em 0 .4em}
-.cell{flex:1 1 200px;background:#0c0814;border:1px solid #2c2244;border-radius:12px;padding:.7em .95em}
-.label{display:block;font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-bottom:3px;font-weight:600}
-.value{font-family:var(--mono);font-size:1.08rem;word-break:break-word;color:#fff}
-.big{font-size:1.55rem;font-weight:700}
-.green{color:var(--green)} .goldc{color:var(--gold)}
-.fine{margin-top:.75em;font-size:.88rem;color:var(--muted)}
-.fine a,.lk{color:var(--pink);text-decoration:underline;text-underline-offset:3px}
-h2{font-family:var(--mono);font-size:.78rem;letter-spacing:.2em;text-transform:uppercase;color:var(--gold);margin-bottom:.7em}
-p.body{color:#f2eef8;font-size:1rem;margin:.6em 0;max-width:78ch}
-p.body b{color:var(--gold)}
-.mono{font-family:var(--mono);font-size:.9rem;word-break:break-all;color:#fff}
-.trailrow{display:flex;flex-direction:column;gap:3px;padding:.65em 0;border-top:1px solid #2c2244}
-.trailrow:first-of-type{border-top:0}
-.trailrow .what{font-size:.96rem;color:#f2eef8}
-.trailrow .who{font-family:var(--mono);font-size:.85rem;color:#dcd6e8}
-.state-ok{color:var(--green);font-weight:700}
-.state-muted{color:var(--muted)}
-.readat{font-family:var(--mono);font-size:.78rem;color:var(--muted);margin-top:.9em;text-align:center}
-.buyluv{display:inline-flex;align-items:center;justify-content:center;gap:9px;margin:1em auto 0;
-  font-size:15px;letter-spacing:.12em;padding:15px 42px;border-radius:999px;border:0;
-  background:linear-gradient(100deg,#FF007A,#8338EC 88%);color:#fff;font-weight:800;text-decoration:none;
-  box-shadow:0 12px 34px -10px rgba(255,0,110,.55);animation:pulseglow 2.6s ease-in-out infinite}
-.buyluv:hover{filter:brightness(1.12);transform:translateY(-1px);animation:none;box-shadow:0 0 0 3px #3ff0b0,0 0 22px 4px rgba(14,203,129,.65),0 14px 40px -8px rgba(14,203,129,.45)}
-.buyluv-row{text-align:center}
-@keyframes pulseglow{0%,100%{box-shadow:0 12px 34px -10px rgba(255,0,110,.45)}50%{box-shadow:0 14px 40px -8px rgba(131,56,236,.6)}}
-footer{max-width:1080px;margin:2rem auto 0;padding:0 16px;font-family:var(--mono);font-size:.8rem;color:var(--muted);text-align:center}
-footer a{color:var(--pink);text-decoration:underline;text-underline-offset:3px}
-.cardrow{display:grid;grid-template-columns:1fr;gap:0}
-@media (min-width:900px){.cardrow{grid-template-columns:1fr 1fr;gap:22px}.cardrow .card{margin-left:0;margin-right:0}}
-@media (max-width:480px){.card{padding:18px}.cell{flex:1 1 100%}}
 
-/* state + the beneficiary's desk */
-.state-warn{color:var(--gold);font-weight:700}.state-bad{color:var(--bad);font-weight:700}
-.notice{border-color:var(--gold);background:#1d1526}
-.notice h2{color:var(--gold)}
-.opt{border-top:1px solid #2c2244;padding:.9em 0}.opt:first-of-type{border-top:0}
-.opt .t{font-weight:800;color:#fff}.opt .t small{font-family:var(--mono);font-weight:400;color:var(--muted);font-size:.78rem;margin-left:.5em}
-.opt .d{color:#e9e5f2;font-size:.95rem;margin:.25em 0 .5em;max-width:78ch}
-.opt .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.opt .sim{font-family:var(--mono);font-size:.8rem;color:var(--muted)}
-.opt .sim.ok{color:var(--green)}.opt .sim.no{color:var(--bad)}
-.act{font:700 .9rem system-ui,sans-serif;letter-spacing:.06em;padding:9px 16px;border-radius:999px;cursor:pointer;
-  border:1px solid var(--gold);background:transparent;color:var(--gold)}
-.act:hover:not(:disabled){background:rgba(255,209,102,.12)}.act:disabled{opacity:.4;cursor:not-allowed}
-.act[aria-pressed="true"]{background:rgba(255,209,102,.18)}.np-steps{margin:1em 0;padding-left:1.4em;line-height:1.9}.np-steps .done{opacity:.65}.np-steps .next{font-weight:700}#newpair .grid{margin-top:1em}.card,.card .mono,.card code{overflow-wrap:anywhere;min-width:0}#newpair .row,#addliq .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:.8em 0}#addliq select{max-width:100%}#newpair .cell .fine{display:block;margin:.2em 0 0}#newpair .row .fine,#addliq .row .fine{margin:0}#desk,#newpair,#addliq{scroll-margin-top:110px}.gatepick{display:flex;flex-wrap:wrap;gap:8px}[hidden]{display:none!important}
-.sharerow{display:flex;flex-wrap:wrap;gap:10px;margin:.6em 0}.sharerow a{text-decoration:none}.sharerow .act{display:inline-flex;align-items:center;font:700 .9rem system-ui,sans-serif;background:transparent;color:var(--gold);border:1px solid var(--gold);padding:9px 16px;margin:0}
-.act.primary{background:var(--gold);color:#0c0814}
-.inp{font:inherit;font-family:var(--mono);font-size:.9rem;width:7.5em;padding:7px 9px;border-radius:9px;border:1px solid #2c2244;background:#0c0814;color:#fff}
-select.inp{max-width:100%;min-width:0;text-overflow:ellipsis}
-.card .fine,.card code{overflow-wrap:anywhere}.card{min-width:0}
-.who-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:.4em 0 .9em}
-.txlog{font-family:var(--mono);font-size:.82rem;color:#dcd6e8;margin-top:.6em;word-break:break-all}
-
-/* every link declares itself: candle green on hover, sitewide on this page */
-a{transition:color .15s,border-color .15s,text-decoration-color .15s}
-a:hover{color:#0ecb81 !important;border-bottom-color:#0ecb81 !important;text-decoration-color:#0ecb81 !important}
-a:hover b,a:hover code,a:hover span{color:#0ecb81 !important}
-/* the token: contract address (one-tap copy) + the 1T quote (site.js fills the data-luv-* fields) */
-.copybox{border:1px solid #2c2244;border-radius:14px;background:#0c0814;padding:14px 16px;margin:.4em 0 1em}
-.copybox .lbl{display:block;color:var(--muted);font-size:.88rem;margin-bottom:6px}
-.copybox .full{display:block;font-family:var(--mono);font-size:clamp(.88rem,2.4vw,1.08rem);color:var(--gold);word-break:break-all;user-select:all;line-height:1.4}
-.copybox .row{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px;align-items:center}
-.copybtn{font:inherit;font-weight:700;background:var(--gold);color:#2a1d00;border:0;border-radius:999px;padding:9px 18px;cursor:pointer}
-.copybtn[data-done]{background:var(--green);color:#062}
-.price{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px;padding:12px 0;border-top:1px solid #2c2244;border-bottom:1px solid #2c2244}
-.price .n{font-family:var(--mono);font-size:1.6rem;font-weight:700;color:var(--gold)}
-.price .u{color:var(--muted)}
-.price .d{font-family:var(--mono);font-size:.84rem;color:var(--muted)}
-.price .up{color:var(--green)} .price .dn{color:#ff7b9c}
-/* the cockpit strip: every component one tap away; each one is read from the chain when it opens */
-.deck{position:sticky;top:0;z-index:80;display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;padding:10px 12px;margin:0 0 14px;
-  background:rgba(11,7,18,.92);backdrop-filter:blur(8px);border:1px solid #2c2244;border-radius:14px}
-.deck-t{font-family:var(--mono);font-size:.72rem;letter-spacing:.24em;color:var(--green);font-weight:800;margin-right:4px}
-.deck a{font-family:var(--mono);font-size:.78rem;color:#dcd6e8;text-decoration:none;border:1px solid #2c2244;border-radius:999px;padding:6px 11px}
-.deck a.home{margin-left:auto;color:var(--gold)}
-[id]{scroll-margin-top:84px}
-@media (max-width:640px){.deck{position:static}.deck a{padding:9px 12px}.deck a.home{margin-left:0}}
-</style>
 
 <link rel="icon" href="gfx/dollar.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="96x96" href="gfx/dollar-96.png">
@@ -142,132 +39,85 @@ a:hover b,a:hover code,a:hover span{color:#0ecb81 !important}
 <script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "WebApplication", "name": "LUV cockpit", "url": "https://luv.pythai.net/liqlock.html", "applicationCategory": "FinanceApplication", "operatingSystem": "any (browser)", "isAccessibleForFree": true, "description": "Live from Ethereum: the LUV/WETH liquidity lock and its owner options, the 1T LUV quote and how it is derived, pair reserves and market cap.", "publisher": {"@id": "https://luv.pythai.net/#org"}, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}}, {"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Is the SHAMBA LUV liquidity locked?", "acceptedAnswer": {"@type": "Answer", "text": "The treasury's LUV/WETH LP sits in liquidity_locker 0x111111f70cb3469B5285862d7a4e7Cb53d04f502, an ownerless, extend-only timelock with no early exit. Lock #1 matured on 2026-11-22 by plan; the LP is still in the locker and only its beneficiary can redeem or extend it. This page reads the state from Ethereum live."}}, {"@type": "Question", "name": "How is the price of one trillion LUV derived?", "acceptedAnswer": {"@type": "Answer", "text": "It is an indicative quote at a derived cross rate: LUV/ETH from the Uniswap V2 pair's reserves (including the 0.3% pool fee and the order's own price impact), multiplied by ETH/USD from three on-chain markets. The 5% LUV trade fee comes on top."}}, {"@type": "Question", "name": "How is the LUV market cap calculated?", "acceptedAnswer": {"@type": "Answer", "text": "Market capitalization = circulating supply x price: 111,111,111,111,111,111 LUV minted, minus the LUV burned, times the pair's mid price. Fully diluted valuation uses everything minted."}}, {"@type": "Question", "name": "Can anyone add liquidity and lock it?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Anyone can add ETH and LUV to the pair and keep the LP, or lock it afterwards in the same ownerless locker, redeemable at maturity by the beneficiary alone."}}]}]}</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://luv.pythai.net/"},{"@type":"ListItem","position":2,"name":"The cockpit","item":"https://luv.pythai.net/liqlock.html"}]},{"@type":"WebPage","url":"https://luv.pythai.net/liqlock.html","name":"LUV cockpit: liquidity lock, price, market cap · SHAMBA LUV","isPartOf":{"@id":"https://luv.pythai.net/#site"}}]}</script>
 
+<link rel="stylesheet" href="site.css?v=22">
+<link rel="stylesheet" href="liqlock.css?v=1">
 <link rel="stylesheet" href="/luvfoot.css?v=2">
 </head>
-<body>
+<body class="lq">
+<nav class="nav"><div class="wrap">
+  <a class="brand" href="index.html"><img src="gfx/logo-transparent.png" alt="">SHAMBA LUV</a>
+  <a class="link" href="faq.html">FAQ</a>
+  <a class="link" href="chart.html">Chart</a>
+  <a class="link" href="roadmap.html">Roadmap</a>
+  <a class="link" href="dapp.html">Sign in</a>
+  <a class="buy" href="https://app.uniswap.org/swap?chain=mainnet&amp;inputCurrency=0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48&amp;outputCurrency=0x2711111111683B8708cb9a48cBf36a51315F8254" target="_blank" rel="noopener"><img src="gfx/brand/uniswap_icon_white.svg" alt=""><span>Buy LUV</span></a>
+</div></nav>
+<header class="hero" id="proof"><div class="wrap">
+  <p class="kicker">The liquidity lock</p>
+  <h1 id="s-h1">Reading the lock…</h1>
+  <p class="lede" id="s-say">Your browser is asking Ethereum now. No wallet is needed.</p>
+  <div class="stat">
+    <div><b data-luv-pool-total>…</b><span>liquidity, both sides of the pair</span></div>
+    <div><b id="s-pct">…</b><span id="s-lp">of it in the locker</span></div>
+    <div><b id="s-date">…</b><span id="s-date-what">the date it opens</span></div>
+  </div>
+  <p class="small" id="s-read">Reading Ethereum…</p>
+</div></header>
 <main class="wrap">
-  <nav class="deck" aria-label="the cockpit">
-    <span class="deck-t">COCKPIT</span>
-    <a href="#proof">lock state</a><a href="#token">token · price</a><a href="#overview">overview</a><a href="#desk">liquidity admin</a><a href="#locks">every lock</a><a href="#c-luv">contracts</a><a href="#trail">trail</a>
-    <a class="home" href="index.html">← SHAMBA LUV</a>
-  </nav>
-
-  <div class="card" id="proof" data-cardshare
-    data-cardshare-text="The LUV liquidity lock, live — ownerless, no early exit, its state and its options checkable by anyone. HOLD LUV to earn LUV ❤">
-    <div class="head"><span class="dot"></span><span class="kicker">LIQUIDITY LOCKER</span>
-      <span class="net">Ethereum · live</span></div>
-    <h1 id="s-h1">The liquidity lock, <em>live</em>.<br>Check it yourself.</h1>
-    <p class="lede">Every number on this page is read from Ethereum by <b>your own browser</b>,
-      right now. No wallet is asked for and none is needed — reading the chain is free and
-      permissionless. That's the point: a lock you can verify beats a promise you have to trust.</p>
-    <div class="grid">
-      <div class="cell"><span class="label">LP under lock now</span><span id="s-locked" class="value big green">…</span></div>
-      <div class="cell"><span class="label">Matured, still in the locker</span><span id="s-matured" class="value big goldc">…</span></div>
-      <div class="cell"><span class="label">Share under lock</span><span id="s-pct" class="value big">…</span></div>
-      <div class="cell"><span class="label">Locks</span><span id="s-locks" class="value big goldc">…</span></div>
-    </div>
-    <p id="s-treasury" class="fine">…</p>
-    <p id="s-read" class="readat">reading the chain…</p>
+  <div class="panel admin" id="desk">
+    <h2>Liquidity admin</h2>
+    <p class="fine" id="gate-what">Extending, redeeming, locking and adding liquidity open here for bankon.eth. Everything else on this page is public.</p>
+    <div class="who-bar"><button class="act" id="connect" type="button">CONNECT</button><span id="who" class="fine" role="status"></span></div>
+    <div id="admin" hidden><div id="txlog" class="txlog" aria-live="polite"></div><div id="opts"><p class="fine">Reading the locks…</p></div></div>
   </div>
 
-  <div class="card" id="token">
-    <h2>The token — SHAMBA LUV (LUV)</h2>
-    <div class="copybox"><span class="lbl">the LUV contract, Ethereum mainnet</span><code class="full">0x2711111111683B8708cb9a48cBf36a51315F8254</code><div class="row"><button type="button" class="copybtn" data-copy="0x2711111111683B8708cb9a48cBf36a51315F8254">copy address</button><a class="lk" href="https://etherscan.io/address/0x2711111111683B8708cb9a48cBf36a51315F8254#code" target="_blank" rel="noopener">verified on Etherscan</a><a class="lk" href="https://dexscreener.com/ethereum/0x57d2085aa859a145cb107845ad03c0eaafbd8a31" target="_blank" rel="noopener">the pair on DexScreener</a></div></div>
-    <div class="price" aria-live="polite">
-      <span class="n" data-luv-1t>…</span><span class="d" data-luv-tick></span><span class="u">to buy one trillion LUV on Uniswap</span><span class="d" data-luv-sell></span>
-      <span class="d" data-luv-mix title="LUV has no dollar market: its USD price is a cross rate, LUV/ETH from the pair times ETH/USD"></span>
-      <span class="d" data-luv-h24></span>
-      <span class="d" data-luv-block></span>
-      <a class="d lk" href="chart.html#derivation" title="Indicative quote, not a firm price. LUV/ETH comes from the pair's reserves (x·y=k, with the 0.3% pool fee and the order's own price impact); multiplied by ETH/USD (the median of three on-chain markets) it gives a derived USD cross rate. The 5% token fee is not in the quote.">how this price is derived</a>
-    </div>
-    <div class="grid" style="margin-top:1em">
-      <div class="cell"><span class="label">Pair reserve · LUV</span><span class="value big goldc" data-luv-pool-luv>…</span><span class="fine" style="margin:.2em 0 0">worth <span data-luv-pool-side>…</span></span></div>
-      <div class="cell"><span class="label">Pair reserve · ETH</span><span class="value big" data-luv-pool-eth>…</span><span class="fine" style="margin:.2em 0 0">worth <span data-luv-pool-side>…</span></span></div>
-      <div class="cell"><span class="label">The pair, both sides combined</span><span class="value big green" data-luv-pool-total>…</span><span class="fine" style="margin:.2em 0 0">= <span data-luv-pool-total-eth>…</span></span></div>
-    </div>
-    <div class="copybox" style="margin-top:1em"><span class="lbl">market capitalization = circulating supply × price</span>
-      <span class="full" style="user-select:text"><span data-luv-supply>…</span> × <span data-luv-spot>…</span> = <b data-luv-mcap2>…</b></span>
-      <span class="fine" style="display:block">supply: <span data-luv-supply-why>…</span> · price: the pair’s mid (spot) price, not the buy quote ·
-        fully diluted valuation (everything minted × price): <span data-luv-fdv>…</span></span></div>
-    <p class="fine">An <b>indicative quote</b> at a <b>derived cross rate</b>: LUV trades only against ETH, so the
-      dollar figure is LUV/ETH from the pair's reserves × ETH/USD from three on-chain markets, read by your browser
-      every 15 seconds. The pair holds equal value on each side, so the LUV reserve is valued at the ETH reserve’s price and the pair’s total is twice either side. The quote includes the pool's 0.3% fee and the order's own price impact; the 5% LUV trade fee comes
-      on top. Set slippage to 10%.</p>
-  </div>
-
-  <div class="card" id="overview">
-    <h2>Project overview — SHAMBA LUV, as the chain has it</h2>
-    <div class="trailrow"><span class="what"><b>What it is.</b> SHAMBA (LUV), a reflection token on Ethereum mainnet, launched July 2026. Source verified on Etherscan. 18 decimals.</span></div>
-    <div class="trailrow"><span class="what"><b>Supply.</b> 111,111,111,111,111,111 LUV (a repunit), all minted at deployment; the contract has no mint function. Part has since been burned, so the circulating figure in the formula above is lower.</span></div>
-    <div class="trailrow"><span class="what"><b>Market.</b> One market: the Uniswap V2 LUV/WETH pair <span class="mono">0x57D2…8a31</span>, seeded on 2026-07-27 with the V2 maximum of 2¹¹²−1 wei of LUV against 0.0519 ETH. No listing price, no market maker: the pool is the price.</span></div>
-    <div class="trailrow"><span class="what"><b>Fees.</b> 5% on trades through the pair, split 3% to holders (reflection), 1% to the pool, 1% to the team. Wallet-to-wallet transfers carry no fee and no minimum: 1 LUV == 1 LUV. A buy-and-sell round trip costs about 10.3% before price impact and gas.</span></div>
-    <div class="trailrow"><span class="what"><b>Limits.</b> Maximum transaction 1% of supply; the pair, the treasury and the platform contracts are exempt.</span></div>
-    <div class="trailrow"><span class="what"><b>Control.</b> The token's owner is bankon.eth <span class="mono">0x10f7…D169</span> (treasury and deployer). Ownership is <b>not renounced</b>: the owner can still set fee and limit exemptions.</span></div>
-    <div class="trailrow"><span class="what"><b>Liquidity.</b> The treasury's LP sits in <span class="mono">liquidity_locker</span> <span class="mono">0x1111…f502</span>: ownerless, extend-only, no early exit, source verified. Its live state and maturity are read above and below.</span></div>
-    <div class="trailrow"><span class="what"><b>Distribution.</b> The free airdrop is closed; Polygon-era LUV is honoured 1:1 on Ethereum. LUV exists only at <span class="mono">0x2711…8254</span> on Ethereum; any other "LUV" is not LUV.</span></div>
-    <p class="fine">Sources: the verified contracts on Etherscan, the pair's reserves and <a href="llms.txt">llms.txt</a> · questions in the <a href="faq.html">FAQ</a>.</p>
-  </div>
-
-  <div class="card notice" id="maturity" hidden>
-    <h2>The lock has matured — by plan</h2>
-    <p class="body" id="m-what">…</p>
-    <p class="body"><b>This was planned.</b> The beneficiary let maturity pass on purpose, as a live test of the
-      two things any matured lock must offer its owner: <b>redemption</b> — the LP comes back, to the wei, only to
-      the beneficiary — and/or <b>continuation</b> — the same lock is extended in place, same id, same books, same
-      proof. A lock that can never be redeemed is a burn, not a lock; a lock that cannot be renewed after it lapses
-      ends the commitment by accident.</p>
-    <p class="body"><b>Said plainly:</b> until the beneficiary acts, the matured LP can be withdrawn by the
-      beneficiary at any time, and by nobody else. This page will not call it "locked" until the chain does.
-      Its state is read from the chain again every minute.</p>
-  </div>
-
-  <div class="card" id="desk">
-    <h2>Liquidity admin <span class="fine">behind the OVERLORD gate</span></h2>
-    <p class="body" id="gate-what">Extending, redeeming, locking and adding liquidity are handled here by bankon.eth. Connect that wallet and the
-      controls open. Everything else on this page is public and needs no wallet.</p>
-    <div class="who-bar"><button class="act" id="connect" type="button">CONNECT</button>
-      <span id="who" class="fine" style="margin:0" role="status">Closed.</span></div>
-    <div id="admin" hidden>
-      <p class="fine">Each option is simulated against Ethereum before anything is signed. A lock can be made longer, never shorter.</p>
-      <div id="opts"><p class="fine">reading…</p></div>
-      <div id="txlog" class="txlog"></div>
-    </div>
-  </div>
-
-  <div class="card" id="newpair" hidden>
+  <div class="panel admin" id="newpair" hidden>
     <h2>Open a new pair: LUV with gold or bitcoin</h2>
-    <p class="body">Say how much gold or bitcoin goes in. The matching LUV is worked out from the price LUV has now, and every step is
-      sent in the order it must happen.</p>
+    <p class="fine">Say how much gold or bitcoin goes in. The matching LUV is worked out from the price LUV has now.</p>
     <div id="newpair-body"></div>
   </div>
 
-  <div class="card" id="addliq" hidden>
-    <h2>Add to the liquidity — keep it, lock it, or have it locked for you</h2>
-    <p class="body">Add to the LUV/WETH pair from this wallet, and choose what happens to the LP:
-      <b>keep it</b> unlocked in their wallet, <b>lock it</b> afterwards for as long as they choose, or take the
-      <b>forced lock</b> — a service: one transaction adds the liquidity and locks the LP for you, so it never
-      touches a wallet and cannot be sold before the lock exists. Every lock is redeemed the same way: at maturity,
-      by its beneficiary alone, from the desk above — or continued by extending it.</p>
-    <div id="add-body"><p class="fine">reading the pool…</p></div>
+  <div class="panel admin" id="addliq" hidden>
+    <h2>Add to LUV/WETH</h2>
+    <div id="add-body"><p class="fine">Reading the pool…</p></div>
   </div>
 
-  <div class="card">
-    <h2>Every lock, in full</h2>
-    <div id="locks"><p class="fine">reading…</p></div>
+  <div class="panel" id="lockspanel">
+    <h2>Every lock</h2>
+    <div id="locks"><p class="fine">Reading Ethereum…</p></div>
   </div>
 
-  <div class="cardrow">
-  <div class="card">
-    <h2>Why this is a lock, not a promise</h2>
-    <p class="body"><b>Nobody holds a key.</b> The contract has no owner — no pause, no rescue,
+  <div class="panel" id="token">
+    <h2>The market behind it</h2>
+    <div class="stat">
+      <div><b data-luv-1t>…</b><span>to buy 1 trillion LUV <span data-luv-h24></span></span></div>
+      <div><b data-luv-pool-luv>…</b><span>in the pair, worth <span data-luv-pool-side>…</span></span></div>
+      <div><b data-luv-pool-eth>…</b><span>in the pair, worth <span data-luv-pool-side>…</span></span></div>
+      <div><b data-luv-mcap2>…</b><span>marketcap</span></div>
+    </div>
+    <p class="ctas"><a class="buy" href="https://app.uniswap.org/swap?chain=mainnet&amp;inputCurrency=0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48&amp;outputCurrency=0x2711111111683B8708cb9a48cBf36a51315F8254" target="_blank" rel="noopener" title="Uniswap, preset USDC to LUV. Set slippage to about 10%."><img src="gfx/brand/uniswap_icon_white.svg" alt=""><span>Buy LUV</span></a><a class="alt" href="chart.html">Open the chart</a></p>
+    <details class="more"><summary>How these figures are worked out</summary>
+      <p class="fine">Marketcap: <span data-luv-supply>…</span> × <span data-luv-spot>…</span>. Supply: <span data-luv-supply-why>…</span>. Everything ever minted × price: <span data-luv-fdv>…</span>.</p>
+      <p class="fine">LUV trades only against ETH, so its dollar price is LUV/ETH from the pair × ETH/USD from three markets on Ethereum, read every 15 seconds. Both sides of the pair are worth the same. The price to buy includes the pool's 0.3% fee and the order's own effect on the price. The 5% LUV fee on trades comes on top. <a href="chart.html#derivation">The full derivation</a>.</p>
+    </details>
+  </div>
+
+  <details class="depth" id="maturity" hidden><summary><span class="jewel"></span><span><span class="t">Why the lock was allowed to end</span><span class="s">a planned test of taking out and extending</span></span></summary><div class="body">
+    <p id="m-what">…</p>
+    <p>A lock must be able to do two things when its time is up: give everything back to the one who locked it, and be extended in place. The end date was left to pass so both could be shown.</p>
+    <p>Until bankon.eth acts, the liquidity can be taken out by bankon.eth at any time, and by nobody else. This page will not call it locked until Ethereum does.</p>
+  </div></details>
+
+  <details class="depth" id="why"><summary><span class="jewel"></span><span><span class="t">Why nobody can open a lock early</span><span class="s">no owner, no key, no upgrade</span></span></summary><div class="body">
+    <p ><b>Nobody holds a key.</b> The contract has no owner — no pause, no rescue,
       no upgrade, no admin of any kind. Not even the team that deployed it can open a lock early.</p>
-    <p class="body"><b>Time only moves one way.</b> A lock can be made <em>longer</em> by its
+    <p ><b>Time only moves one way.</b> A lock can be made <em>longer</em> by its
       beneficiary, never shorter by anyone. Two independent gates — the clock and the block
       height — must both pass before anything moves.</p>
-    <p class="body"><b>One address, every chain.</b> The locker was deployed deterministically
+    <p ><b>One address, every chain.</b> The locker was deployed deterministically
       (CREATE3): its address is reproducible on any EVM chain and claimable only by the SHAMBA LUV
       treasury. The six leading 1s are mined, not luck.</p>
-    <p class="body"><b>Tested against the real thing, verified on-chain.</b> 186 tests, including
+    <p ><b>Tested against the real thing, verified on-chain.</b> 186 tests, including
       a mainnet-fork rehearsal that locked the actual <a class="lk" target="_blank" rel="noopener" href="https://app.uniswap.org/swap?inputCurrency=0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48&outputCurrency=0x2711111111683B8708cb9a48cBf36a51315F8254&chain=mainnet">LUV/WETH</a> position and proved it comes back
       to the wei. The deployed bytecode carries the
       <a class="lk" target="_blank" rel="noopener"
@@ -278,38 +128,35 @@ a:hover b,a:hover code,a:hover span{color:#0ecb81 !important}
         href="https://github.com/cypherpunk4096/standard">cypherpunk4096 standard</a>:
       deterministic identity, zero dependencies, verification over trust, precision without
       approximation.</p>
-  </div>
+  </div></details>
 
-  <div class="card">
-    <h2>Verify it yourself</h2>
-    <div class="trailrow"><span class="what">The locker — source verified on Etherscan (the green checkmark)</span>
-      <span id="c-locker" class="who"></span></div>
-    <div class="trailrow"><span class="what">The <a class="lk" target="_blank" rel="noopener" title="opens Uniswap preset USDC → LUV — set slippage ~10%" href="https://app.uniswap.org/swap?inputCurrency=0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48&outputCurrency=0x2711111111683B8708cb9a48cBf36a51315F8254&chain=mainnet">LUV/WETH</a> pair — Uniswap V2, where the price is created</span>
-      <span id="c-pair" class="who"></span></div>
-    <div class="trailrow"><span class="what">The LUV token</span>
-      <span id="c-luv" class="who"></span></div>
+  <details class="depth" id="contracts"><summary><span class="jewel"></span><span><span class="t">Check it yourself</span><span class="s">the locker, the pair and the token on Etherscan</span></span></summary><div class="body">
+    <div class="trailrow"><span class="what">The locker, source verified on Etherscan</span><span id="c-locker" class="who"></span></div>
+    <div class="trailrow"><span class="what">The LUV/WETH pair on Uniswap V2, where the price is made</span><span id="c-pair" class="who"></span></div>
+    <div class="trailrow"><span class="what">The LUV token</span><span id="c-luv" class="who"></span></div>
+  </div></details>
 
-        <p class="buyluv-row"><a class="buyluv" target="_blank" rel="noopener"
-      title="opens Uniswap preset USDC → LUV — set slippage ~10%"
-      href="https://app.uniswap.org/swap?chain=mainnet&inputCurrency=0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48&outputCurrency=0x2711111111683B8708cb9a48cBf36a51315F8254">🦄 buy <b>LUV&nbsp;/&nbsp;USDC</b> ↗</a>
- <a class="addmm" href="#add-to-metamask" role="button" style="display:inline-flex;align-items:center;gap:8px;margin:12px 8px 0;padding:11px 18px;border-radius:999px;border:1px solid rgba(255,209,102,.45);color:#fff;text-decoration:none;font-weight:700"><img src="gfx/brand/metamask-fox.svg" alt="" style="width:20px;height:20px">Add LUV to MetaMask</a></p>
-
-  </div>
-
-  </div>
-  <div class="card">
-    <h2>The paper trail — transactions, not claims</h2>
+  <details class="depth" id="history"><summary><span class="jewel"></span><span><span class="t">Every transaction so far</span><span class="s">from deploying the locker to the full position</span></span></summary><div class="body">
     <div id="trail"></div>
-    <p class="fine">Source, tests and deployment report:
-      <a target="_blank" rel="noopener" href="https://github.com/SHAMBA-LUV/liq-locker">github.com/SHAMBA-LUV/liq-locker</a></p>
-  </div>
+    <p>Source, tests and deployment report: <a target="_blank" rel="noopener" href="https://github.com/SHAMBA-LUV/liq-locker">SHAMBA-LUV/liq-locker</a></p>
+  </div></details>
 
-  <div class="card" id="share">
+  <details class="depth" id="overview"><summary><span class="jewel"></span><span><span class="t">LUV in brief</span><span class="s">supply, fees, limits and who controls what</span></span></summary><div class="body">
+    <div class="trailrow"><span class="what"><b>What it is.</b> SHAMBA (LUV), a reflection token on Ethereum mainnet, launched July 2026. Source verified on Etherscan. 18 decimals.</span></div>
+    <div class="trailrow"><span class="what"><b>Supply.</b> 111,111,111,111,111,111 LUV (a repunit), all minted at deployment; the contract has no mint function. Part has since been burned, so the circulating figure in the formula above is lower.</span></div>
+    <div class="trailrow"><span class="what"><b>Market.</b> One market: the Uniswap V2 LUV/WETH pair <span class="mono">0x57D2…8a31</span>, seeded on 2026-07-27 with the V2 maximum of 2¹¹²−1 wei of LUV against 0.0519 ETH. No listing price, no market maker: the pool is the price.</span></div>
+    <div class="trailrow"><span class="what"><b>Fees.</b> 5% on trades through the pair, split 3% to holders (reflection), 1% to the pool, 1% to the team. Wallet-to-wallet transfers carry no fee and no minimum: 1 LUV == 1 LUV. A buy-and-sell round trip costs about 10.3% before price impact and gas.</span></div>
+    <div class="trailrow"><span class="what"><b>Limits.</b> Maximum transaction 1% of supply; the pair, the treasury and the platform contracts are exempt.</span></div>
+    <div class="trailrow"><span class="what"><b>Control.</b> The token's owner is bankon.eth <span class="mono">0x10f7…D169</span> (treasury and deployer). Ownership is <b>not renounced</b>: the owner can still set fee and limit exemptions.</span></div>
+    <div class="trailrow"><span class="what"><b>Liquidity.</b> The treasury's LP sits in <span class="mono">liquidity_locker</span> <span class="mono">0x1111…f502</span>: ownerless, extend-only, no early exit, source verified. Its live state and maturity are read above and below.</span></div>
+    <div class="trailrow"><span class="what"><b>Distribution.</b> The free airdrop is closed; earlier LUV is honoured 1:1 on Ethereum. LUV is at <span class="mono">0x2711…8254</span> and nowhere else; any other "LUV" is not LUV.</span></div>
+  </div></details>
+
+  <div class="panel" id="share">
     <h2>Share the proof</h2>
     <p class="sharerow"><a class="act" target="_blank" rel="noopener" href="https://twitter.com/intent/tweet?text=The%20LUV%20liquidity%20lock%2C%20live%3A%20every%20lock%20and%20its%20state%20%E2%80%94%20ownerless%2C%20no%20early%20exit%2C%20checkable%20by%20anyone%20%E2%9D%A4%20HOLD%20LUV%20to%20earn%20LUV%20https%3A//luv.pythai.net/liqlock.html">X</a><a class="act" target="_blank" rel="noopener" href="https://t.me/share/url?url=https%3A//luv.pythai.net/liqlock.html&text=The%20LUV%20liquidity%20lock%2C%20live%3A%20every%20lock%20and%20its%20state%20%E2%80%94%20ownerless%2C%20no%20early%20exit%2C%20checkable%20by%20anyone%20%E2%9D%A4%20HOLD%20LUV%20to%20earn%20LUV">Telegram</a><a class="act" target="_blank" rel="noopener" href="https://wa.me/?text=The%20LUV%20liquidity%20lock%2C%20live%3A%20every%20lock%20and%20its%20state%20%E2%80%94%20ownerless%2C%20no%20early%20exit%2C%20checkable%20by%20anyone%20%E2%9D%A4%20HOLD%20LUV%20to%20earn%20LUV%20https%3A//luv.pythai.net/liqlock.html">WhatsApp</a><button type="button" class="act copybtn" data-copy="https://luv.pythai.net/liqlock.html">copy link</button></p>
-    <p class="fine">Approved shares earn LUV. <a class="lk" href="/dapp.html#share">Sign in to send yours</a>.</p>
+    <p class="fine">Approved shares earn LUV. <a href="/dapp.html#share">Sign in to send yours</a>.</p>
   </div>
-
 </main>
 <footer class="luvfoot"><div class="lf-in">
   <p class="lf-luv"><b>SHAMBA LUV</b> <a class="lf-addr" href="https://etherscan.io/token/0x2711111111683B8708cb9a48cBf36a51315F8254" target="_blank" rel="noopener">0x2711111111683B8708cb9a48cBf36a51315F8254</a></p>
@@ -318,9 +165,8 @@ a:hover b,a:hover code,a:hover span{color:#0ecb81 !important}
   <p class="lf-note"></p>
 </div></footer>
 <script src="luv.gate.js?v=1"></script>
-<script src="liqlock.js?v=8"></script>
-<script src="luv.newpair.js?v=1"></script>
-<script src="substrate/luv-cardshare.js?v=1"></script>
+<script src="liqlock.js?v=9"></script>
+<script src="luv.newpair.js?v=2"></script>
 <script src="site.js?v=23"></script>
 </body>
 </html>
