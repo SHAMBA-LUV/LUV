@@ -4,16 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Staking and farming · SHAMBA LUV</title>
-<meta name="description" content="What staking and farming are, how other projects run them, what suits LUV, and how a purchase could go straight into liquidity. Research, not an offer.">
+<meta name="description" content="What staking and farming are, how other projects run them, what clients and LUV would each gain, and how a purchase could go straight into liquidity. Research, not an offer.">
 <link rel="icon" href="gfx/heart.svg">
 <link rel="canonical" href="https://luv.pythai.net/farming.html">
 <meta name="theme-color" content="#0b0712">
-<meta property="og:title" content="Staking and farming · SHAMBA LUV"><meta property="og:description" content="What staking and farming are, how other projects run them, what suits LUV, and how a purchase could go straight into liquidity. Research, not an offer."><meta property="og:url" content="https://luv.pythai.net/farming.html"><meta property="og:image" content="https://luv.pythai.net/gfx/og-card.png?v=2">
+<meta property="og:title" content="Staking and farming · SHAMBA LUV"><meta property="og:description" content="What staking and farming are, how other projects run them, what clients and LUV would each gain, and how a purchase could go straight into liquidity. Research, not an offer."><meta property="og:url" content="https://luv.pythai.net/farming.html"><meta property="og:image" content="https://luv.pythai.net/gfx/og-card.png?v=2">
 <link rel="stylesheet" href="site.css?v=22">
 <link rel="stylesheet" href="liqlock.css?v=3">
 <link rel="stylesheet" href="liqlock.gate.css?v=1">
 <link rel="stylesheet" href="/luvfoot.css?v=2">
-</head>
+<style>.fm{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin:16px 0}.fm label{display:grid;gap:6px;color:var(--ink-2)}.fm .inp{width:100%;min-width:0}.fm-one{display:flex;gap:10px;align-items:center;min-height:44px}#season td:last-child{text-align:right;color:var(--gold-2)}#season td{overflow-wrap:normal;word-break:normal}@media(max-width:640px){.fs .fh{display:none}.fs,.fs tbody,.fs tr,.fs th,.fs td{display:block;width:auto}.fs tr{border-top:1px solid var(--seam);padding:12px 0}.fs th,.fs td{border:0;padding:3px 0}.fs [data-l]::before{content:attr(data-l) ": ";color:var(--gold-2)}}</style></head>
 <body class="lq">
 <nav class="nav"><div class="wrap">
   <a class="brand" href="index.html"><img src="gfx/logo-transparent.png" alt="">SHAMBA LUV</a>
@@ -24,7 +24,7 @@
   <a class="buy" href="https://app.uniswap.org/swap?chain=mainnet&amp;inputCurrency=0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48&amp;outputCurrency=0x2711111111683B8708cb9a48cBf36a51315F8254" target="_blank" rel="noopener"><img src="gfx/brand/uniswap_icon_white.svg" alt=""><span>Buy LUV</span></a>
 </div></nav>
 <main class="wrap lq-topic">
-<h1>Staking and farming</h1><p>What they are, how other projects run them, and what would suit LUV. Nothing on this page is built or on offer. Figures were read on 2 January 2027.</p>
+<h1>Staking and farming</h1><p>What they are, how other projects run them, and what clients and LUV would each gain. Nothing on this page is built or on offer. Figures were read on 2 January 2027.</p>
 <section class="panel"><h2>The words</h2><div class="scroll"><table>
 <tr><th>Staking</th><td>You put in a project’s own token and are paid for leaving it there. One token, one risk.</td></tr>
 <tr><th>Farming</th><td>You provide liquidity, put in the pool tokens you got for it, and are paid on top of the trading fees. Two risks: the token, and the changing mix of the pool.</td></tr>
@@ -42,11 +42,44 @@
 <li><b>LUV cannot be issued.</b> The contract has no mint. Every reward would come from the treasury or from income.</li>
 <li><b>LUV charges contracts.</b> The 5% applies when a contract is on either side. A staking contract costs 5% in and 5% out unless the treasury exempts it, which is one signature per contract.</li>
 <li><b>Deposited LUV still earns.</b> A staking contract must count that income, or exclude itself from it. LIQlock already counts it: LUV locked there earns its share, paid when the lock opens.</li></ul></section>
+<section class="panel" id="both"><h2>What each side gains</h2><p>A season is worth running only if both sides come out ahead: the clients who bring liquidity or LUV, and LUV itself.</p>
+<div class="scroll"><table class="fs"><tr class="fh"><th></th><th>What they gain</th><th>What they give</th></tr>
+<tr><td><b>Liquidity provider</b></td><td data-l="What they gain">A share of a budget that is already paid in, on top of 0.25% of every trade, shared by stake. The lock is in their own name; nobody else can move it.</td><td data-l="What they give">The liquidity cannot leave before the season ends. LUV’s fee on the way in and out. The mix of LUV and ETH changes with the price.</td></tr>
+<tr><td><b>LUV holder who stakes</b></td><td data-l="What they gain">LUV locked in LIQlock keeps earning the 3% holder reward, and a season would pay on top. No ETH needed, and no changing mix.</td><td data-l="What they give">The LUV cannot be sold until the lock opens. 5% in and 5% out, unless the treasury exempts the contract.</td></tr>
+<tr><td><b>LUV holder who does nothing</b></td><td data-l="What they gain">A deeper market: the same sale moves the price less. Taxed transfers made by providers pay the 3% too.</td><td data-l="What they give">If the treasury pays the budget, LUV it held goes into circulation.</td></tr>
+<tr><td><b>Another project</b></td><td data-l="What they gain">A season for its own pool without writing a contract. Its budget has an end, what is not earned goes back to it, and anyone can check that the liquidity is locked.</td><td data-l="What they give">The budget, and a fee if LUV sets one.</td></tr>
+<tr><td><b>The LUV protocol</b></td><td data-l="What they gain">Depth that cannot leave during the season. A known, limited cost instead of an open-ended rate. Possible income from seasons run for others.</td><td data-l="What they give">The budget for its own seasons, an outside review, and care with the law.</td></tr></table></div></section>
+<section class="panel" id="which"><h2>Staking or farming: which helps whom</h2><div class="scroll"><table class="fs"><tr class="fh"><th></th><th>Staking LUV</th><th>Farming LUV/WETH</th></tr>
+<tr><th>For the client</th><td data-l="Staking LUV">Simpler: one token, one risk. It must beat just holding, which already pays.</td><td data-l="Farming LUV/WETH">Two incomes, trading fees and the season, with more risk.</td></tr>
+<tr><th>For LUV</th><td data-l="Staking LUV">Less LUV free to be sold for a while. The market gets no deeper.</td><td data-l="Farming LUV/WETH">ETH and LUV added to the pool, so buys and sells move the price less.</td></tr>
+<tr><th>Best use of a budget</th><td data-l="Staking LUV">Second</td><td data-l="Farming LUV/WETH"><b>First.</b> It buys something the market needs.</td></tr></table></div>
+<p>The pool held about $519 on 2 January 2027, half of it ETH. A $50 purchase paid on average 19% above the market price because the pool is small. With twice the liquidity it would be 10%, before fees. That is the clearest gain for both sides.</p></section>
+<section class="panel" id="fee"><h2>The 5% decides whether it works</h2><p>A provider pays LUV’s fee on the LUV half going in, and again coming out. Together that is 5% of what they put in, before any price change. <b>A season that pays less than that is a loss for the client.</b></p>
+<p>There is a way to halve it. LUV’s treasury can exempt one contract that adds liquidity and locks it in the same transaction. Measured on a copy of Ethereum with the real pool:</p>
+<div class="scroll"><table class="fs"><tr class="fh"><th>How the LUV goes in</th><th>Reaches the pool</th><th>Cost of the whole trip</th></tr>
+<tr><td>Uniswap’s router, as today</td><td data-l="Reaches the pool">95%</td><td data-l="Cost of the whole trip">5.0%</td></tr>
+<tr><td>An add-and-lock contract, exempt</td><td data-l="Reaches the pool">100%</td><td data-l="Cost of the whole trip">2.5%</td></tr>
+<tr><td>The same contract, not exempt</td><td data-l="Reaches the pool">90.25%</td><td data-l="Cost of the whole trip">worse than today: the fee is taken twice</td></tr></table></div>
+<ul><li><b>The client</b> needs half the reward to come out ahead.</li><li><b>LUV</b> gets more liquidity from the same budget, and what comes in is locked from the first moment.</li><li><b>Holders</b> give up the 3% on that LUV when it goes in. They still get it when it comes out.</li></ul>
+<p>The contract, <a href="https://github.com/SHAMBA-LUV/liq-locker/blob/main/src/liquidity_zap.sol">liquidity_zap</a>, is written and tested, not reviewed by outsiders and not deployed. The exemption is one signature by the treasury.</p></section>
+<section class="panel" id="season"><h2>Try a season</h2><p>Change the numbers. They are examples, not a forecast or an offer, and the reward is counted at today’s price.</p>
+<div class="fm"><label>In the pool now ($)<input class="inp" id="s-pool" type="number" min="0" step="any" value="519"></label><label>You add ($)<input class="inp" id="s-mine" type="number" min="0" step="any" value="100"></label><label>Others add ($)<input class="inp" id="s-others" type="number" min="0" step="any" value="400"></label>
+<label>Season budget ($)<input class="inp" id="s-budget" type="number" min="0" step="any" value="50"></label><label>Days<input class="inp" id="s-days" type="number" min="1" step="1" value="90"></label><label>A purchase of ($)<input class="inp" id="s-buy" type="number" min="0" step="any" value="50"></label></div>
+<label class="fm-one"><input id="s-exempt" type="checkbox"> Liquidity goes in through an exempt contract</label>
+<p class="fine" id="s-bad" role="alert" hidden>Fill in every number. The pool, your amount and the days must be more than zero.</p>
+<div id="s-out" aria-live="polite"><div class="scroll"><table><tr><th colspan="2">For the client</th></tr><tr><td>Your share of the budget</td><td id="o-got"></td></tr><tr><td>LUV’s fee, in and out</td><td id="o-cost"></td></tr><tr><td><b>Left over</b></td><td id="o-net"></td></tr>
+<tr><th colspan="2">For LUV</th></tr><tr><td>The pool grows from</td><td id="o-pool"></td></tr><tr><td>That purchase pays above the market price</td><td id="o-buy"></td></tr><tr><td>Smallest budget that covers the fee for everyone</td><td id="o-even"></td></tr></table></div><p id="o-say"></p></div>
+<p class="fine">Left out: trading fees earned, price changes, gas, and the 5% on the reward itself if its contract is not exempt. The day before this was written, nobody traded, so trading fees alone would have paid nothing.</p></section>
 <section class="panel"><h2>The design I suggest: reward the lock itself</h2><p>A provider locks pool tokens in LIQlock, in their own name, until at least the end of a season. They register the lock number once. A small reward contract reads the lock and shares a fixed budget by amount and time.</p><ul>
 <li>The reward contract never holds anyone’s liquidity. If it failed, only the unpaid rewards would be at stake.</li>
 <li>Nobody can leave mid-season, because the lock does not open. That answers the weakness above.</li>
 <li>Each season has a budget that is paid in first, and an end. Anyone could fund a season for any pool, which makes it a service.</li></ul>
-<p>To decide: the budget and length of a first season, which pools, and whether the reward is LUV. It needs a contract, tests and an outside review. Paying people for putting in assets can fall under securities law: the <a href="https://www.sec.gov/newsroom/speeches-statements/corpfin-certain-liquid-staking-activities-080525">US staff statements of 2025</a> cover network and liquid staking, not this. Ask a lawyer before offering it to the public.</p></section>
+<p>To decide: the budget and length of a first season, which pools, whether the reward is LUV, whether to exempt the add-and-lock contract, and the fee for outside projects. It needs a contract, tests and an outside review. Paying people for putting in assets can fall under securities law: the <a href="https://www.sec.gov/newsroom/speeches-statements/corpfin-certain-liquid-staking-activities-080525">US staff statements of 2025</a> cover network and liquid staking, not this. Ask a lawyer before offering it to the public.</p></section>
+<section class="panel" id="service"><h2>Run as a service for other projects</h2><p>The same contract could run a season for any pool whose liquidity is locked in LIQlock.</p><ul>
+<li><b>The project</b> pays in its budget and picks the pool and dates. It writes no code, and gives nobody its keys.</li>
+<li><b>Its providers</b> keep the lock in their own names and can check the budget before they join.</li>
+<li><b>LUV</b> could take a small share of each outside budget. Merkl takes 3%; I suggest 1%, and nothing for LUV’s own pools. Used to add locked LUV/WETH liquidity, that income would deepen LUV’s market without spending the treasury’s LUV.</li></ul>
+<p>The lock itself stays free, as it is today.</p></section>
 <section class="panel" id="buy"><h2>Buying straight into liquidity</h2><p>The idea: a buyer pays, the token is minted to them, and the whole payment stays as liquidity. It can be done. The question is what buyers can get back. “All of it is in the pool” is not the same as “all of it can come back”.</p>
 <p>Example: buyers pay 100 in all, starting at a price of 1. Then everyone sells. Fees are left out.</p><div class="scroll"><table><tr><th>Where the payment goes</th><th>Comes back</th><th>What happens</th></tr>
 <tr><td><b>Into an ordinary pool</b>, next to an equal value of newly minted tokens</td><td>50</td><td>Each sale lowers the price. The first seller gets 0.99 for a token, and the last get far less. The other 50 stays in the pool for good.</td></tr>
@@ -58,6 +91,7 @@
 <li><b>“Equivalent asset”</b>, such as staked ETH, earns while it waits but adds the risk of that asset. Plain ETH is the honest start.</li>
 <li><b>LUV itself cannot do this</b>, because it cannot mint. The nearest thing is the treasury selling its own LUV and putting the whole payment into the pool. PAI is different again: it is redeemable one for one, so its payment belongs in reserve, not in a pool.</li></ul></section>
 </main>
+<script src="farming.js?v=1"></script>
 <footer class="luvfoot"><div class="lf-in">
   <p class="lf-luv"><b>SHAMBA LUV</b> <a class="lf-addr" href="https://etherscan.io/token/0x2711111111683B8708cb9a48cBf36a51315F8254" target="_blank" rel="noopener">0x2711111111683B8708cb9a48cBf36a51315F8254</a></p>
   <nav aria-label="LUV pages"><a href="/">Home</a><a href="/dapp.html">Earn LUV</a><a href="/faq.html">FAQ</a><a href="/chart.html">Chart</a><a href="/roadmap.html">Roadmap</a><a href="/liqlock.html">The lock</a><a href="https://github.com/SHAMBA-LUV" target="_blank" rel="noopener">GitHub</a><a href="https://x.com/shambaluv" target="_blank" rel="noopener">X</a><a href="https://t.me/+yTfFYQlH53pmODcx" target="_blank" rel="noopener">Telegram</a><a href="mailto:luv@pythai.net">Email</a></nav>
