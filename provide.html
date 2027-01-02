@@ -30,7 +30,7 @@
 <section class="panel"><h2>Add liquidity</h2><p class="fine" id="depth">Reading the pool…</p>
 <div id="form"><div class="row"><input class="inp" id="eth" inputmode="decimal" placeholder="0.01" aria-label="amount of the chain's coin"><span>ETH and the matching <span id="sym"></span></span></div>
 <div class="row"><label for="slip" class="fine">Allow the price to move by</label><input class="inp" id="slip" value="2" inputmode="decimal" style="width:4.5em"><span class="fine">%</span></div>
-<p id="sum" aria-live="polite"></p><p class="fine" id="cost"></p><button class="act primary" id="go" type="button" disabled>Add liquidity</button><p id="got" role="status"></p></div></section>
+<p id="sum" aria-live="polite"></p><p class="fine" id="cost"></p><p class="fine">When you take liquidity out, choose WETH, not ETH. As WETH, 95% of the LUV reaches you. As ETH it is 90.25%, and the transaction can fail.</p><button class="act primary" id="go" type="button" disabled>Add liquidity</button><p id="got" role="status"></p></div></section>
 <section class="panel" id="yours" hidden><h2>Lock your pool tokens</h2><p class="fine">Locking is your choice. What you lock cannot be taken out before its day, by you or anyone else.</p><div id="split"></div></section><div id="log" aria-live="polite"></div>
 </main>
 <footer class="luvfoot"><div class="lf-in">
@@ -41,7 +41,7 @@
 </div></footer>
 <script src="liqlock.config.js?v=1"></script>
 <script src="liqlock.gate.js?v=1"></script>
-<script src="liqlock.chain.js?v=1"></script>
+<script src="liqlock.chain.js?v=2"></script>
 <script src="liqlock.split.js?v=1"></script>
 <script src="liqlock.provide.js?v=1"></script>
 </body>

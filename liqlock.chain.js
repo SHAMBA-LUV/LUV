@@ -46,8 +46,8 @@
   }
   /** The planner (liqlock.split.js) for whoever is connected. */
   async function planner(box, reload) {
-    const a = G.account(); if (!a) return box.replaceChildren();
-    const [held, L] = await Promise.all([one(C.token, "0x70a08231" + pad(a)), locks()]);
+    const a = G.account(); box.replaceChildren(); if (!a) return;   // another account's plan never stays on screen
+    const [held, L] = await Promise.all([one(C.token, "0x70a08231" + pad(a)), locks()]); if (G.account() !== a) return;
     window.LIQSplit.mount(box, { account: a, token: C.token, locker: C.locker, chainId: C.chainId, locks: L.list, balance: held, now: L.now, show, call, send: (b, d, w, to) => send(b, d, w, to), provider: () => G.provider(), reload });
   }
   window.LIQChain = { C, el, pad, same, short, words, adr, day, rpc, call, one, fmt, parse, show, locks, send, planner };
