@@ -5,10 +5,10 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-const dir = join(dirname(fileURLToPath(import.meta.url)), '..'), CSS = '<link rel="stylesheet" href="/luvfoot.css?v=1">';
+const dir = join(dirname(fileURLToPath(import.meta.url)), '..'), CSS = '<link rel="stylesheet" href="/luvfoot.css?v=2">';
 const scan = '<a href="https://etherscan.io/" target="_blank" rel="noopener"><img src="/gfx/brand/etherscan_wordmark_light.svg" alt="Etherscan" height="14">Powered by Etherscan.io APIs</a>';
 const PAGES = { index: '', faq: '', chart: '', roadmap: '', dapp: '', card: '', LUVdaio: '', 404: '', lock: '',
-  liqlock: 'Read from the chain by your browser. No keys held, no dependencies, every transaction signed in your own wallet.',
+  liqlock: '',
   LUV: scan, luvbus: scan + ' · <a href="https://github.com/SHAMBA-LUV/LUV/blob/main/contracts/LUVbus.sol" target="_blank" rel="noopener">LUVbus.sol source</a>', rainbow: scan, rbfaq: scan,
   rainbowchart: 'The chart is arithmetic, not advice.',
   contractaudit: 'Disclosure: <a href="mailto:luv@pythai.net">luv@pythai.net</a>. OVERLORD access, not indexed, no findings served.' };

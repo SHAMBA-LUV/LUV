@@ -76,6 +76,7 @@ footer a{color:var(--pink);text-decoration:underline;text-underline-offset:3px}
   border:1px solid var(--gold);background:transparent;color:var(--gold)}
 .act:hover:not(:disabled){background:rgba(255,209,102,.12)}.act:disabled{opacity:.4;cursor:not-allowed}
 .act[aria-pressed="true"]{background:rgba(255,209,102,.18)}.np-steps{margin:1em 0;padding-left:1.4em;line-height:1.9}.np-steps .done{opacity:.65}.np-steps .next{font-weight:700}#newpair .grid{margin-top:1em}.card,.card .mono,.card code{overflow-wrap:anywhere;min-width:0}#newpair .row,#addliq .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:.8em 0}#addliq select{max-width:100%}#newpair .cell .fine{display:block;margin:.2em 0 0}#newpair .row .fine,#addliq .row .fine{margin:0}#desk,#newpair,#addliq{scroll-margin-top:110px}.gatepick{display:flex;flex-wrap:wrap;gap:8px}[hidden]{display:none!important}
+.sharerow{display:flex;flex-wrap:wrap;gap:10px;margin:.6em 0}.sharerow a{text-decoration:none}.sharerow .act{display:inline-flex;align-items:center;font:700 .9rem system-ui,sans-serif;background:transparent;color:var(--gold);border:1px solid var(--gold);padding:9px 16px;margin:0}
 .act.primary{background:var(--gold);color:#0c0814}
 .inp{font:inherit;font-family:var(--mono);font-size:.9rem;width:7.5em;padding:7px 9px;border-radius:9px;border:1px solid #2c2244;background:#0c0814;color:#fff}
 select.inp{max-width:100%;min-width:0;text-overflow:ellipsis}
@@ -141,7 +142,7 @@ a:hover b,a:hover code,a:hover span{color:#0ecb81 !important}
 <script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "WebApplication", "name": "LUV cockpit", "url": "https://luv.pythai.net/liqlock.html", "applicationCategory": "FinanceApplication", "operatingSystem": "any (browser)", "isAccessibleForFree": true, "description": "Live from Ethereum: the LUV/WETH liquidity lock and its owner options, the 1T LUV quote and how it is derived, pair reserves and market cap.", "publisher": {"@id": "https://luv.pythai.net/#org"}, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}}, {"@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Is the SHAMBA LUV liquidity locked?", "acceptedAnswer": {"@type": "Answer", "text": "The treasury's LUV/WETH LP sits in liquidity_locker 0x111111f70cb3469B5285862d7a4e7Cb53d04f502, an ownerless, extend-only timelock with no early exit. Lock #1 matured on 2026-11-22 by plan; the LP is still in the locker and only its beneficiary can redeem or extend it. This page reads the state from Ethereum live."}}, {"@type": "Question", "name": "How is the price of one trillion LUV derived?", "acceptedAnswer": {"@type": "Answer", "text": "It is an indicative quote at a derived cross rate: LUV/ETH from the Uniswap V2 pair's reserves (including the 0.3% pool fee and the order's own price impact), multiplied by ETH/USD from three on-chain markets. The 5% LUV trade fee comes on top."}}, {"@type": "Question", "name": "How is the LUV market cap calculated?", "acceptedAnswer": {"@type": "Answer", "text": "Market capitalization = circulating supply x price: 111,111,111,111,111,111 LUV minted, minus the LUV burned, times the pair's mid price. Fully diluted valuation uses everything minted."}}, {"@type": "Question", "name": "Can anyone add liquidity and lock it?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Anyone can add ETH and LUV to the pair and keep the LP, or lock it afterwards in the same ownerless locker, redeemable at maturity by the beneficiary alone."}}]}]}</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://luv.pythai.net/"},{"@type":"ListItem","position":2,"name":"The cockpit","item":"https://luv.pythai.net/liqlock.html"}]},{"@type":"WebPage","url":"https://luv.pythai.net/liqlock.html","name":"LUV cockpit: liquidity lock, price, market cap · SHAMBA LUV","isPartOf":{"@id":"https://luv.pythai.net/#site"}}]}</script>
 
-<link rel="stylesheet" href="/luvfoot.css?v=1">
+<link rel="stylesheet" href="/luvfoot.css?v=2">
 </head>
 <body>
 <main class="wrap">
@@ -304,56 +305,21 @@ a:hover b,a:hover code,a:hover span{color:#0ecb81 !important}
   </div>
 
   <div class="card" id="share">
-    <h2>Share the proof — work for LUV</h2>
-    <div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap;margin-bottom:10px">
-      <img src="gfx/logo.png" alt="LUV — the gold binary heart" width="96" height="96"
-        style="border-radius:18px;flex:none">
-      <p class="body" style="font-size:1rem;max-width:56ch;margin:0"><b>Action is rewarded in LUV.</b>
-      When you work for LUV, LUV becomes more than a balance: <b>an action taken, a commitment made,
-      and a permanent declaration</b> — the exchange recorded on-chain, across a global community,
-      in the <a class="lk" target="_blank" rel="noopener" href="https://deltaverse.pythai.net/">DeltaVerse</a>.</p>
-    </div>
-    <p class="body" style="font-size:.95rem"><b>Public — no sign-in needed:</b> share or copy the link below;
-    every share unfurls with the gold-heart card. <b>Signed in on
-    <a class="lk" href="https://luv.pythai.net/">luv.pythai.net</a>?</b> Sharing is also an
-    <b>earn action</b>: post the proof on 𝕏, paste your post link back, and the reward is credited to
-    <b>your wallet's own address</b> — the one provisioned at sign-in, which the platform keeps on file
-    for exactly this — paid on-chain by the IncentiveDistributor, deduplicated so the same post can
-    never pay twice. Rewards and limits are whatever the on-chain registry says — it is the final word.</p>
-    <div id="luvshare" data-luvshare data-label="share the proof" data-note="off"
-      data-url="https://luv.pythai.net/liqlock.html"
-      data-text="The LUV liquidity lock, live: every lock and its state — ownerless, no early exit, checkable by anyone: the chain answers, not a badge ❤ HOLD LUV to earn LUV"
-      data-earn="tweet">
-      <p class="fine">
-        <a class="lk" target="_blank" rel="noopener" href="https://twitter.com/intent/tweet?text=The%20LUV%20liquidity%20lock%2C%20live%3A%20every%20lock%20and%20its%20state%20%E2%80%94%20ownerless%2C%20no%20early%20exit%2C%20checkable%20by%20anyone%20%E2%9D%A4%20HOLD%20LUV%20to%20earn%20LUV%20https%3A//luv.pythai.net/liqlock.html">𝕏 post</a> ·
-        <a class="lk" target="_blank" rel="noopener" href="https://t.me/share/url?url=https%3A//luv.pythai.net/liqlock.html&text=The%20LUV%20liquidity%20lock%2C%20live%3A%20every%20lock%20and%20its%20state%20%E2%80%94%20ownerless%2C%20no%20early%20exit%2C%20checkable%20by%20anyone%20%E2%9D%A4%20HOLD%20LUV%20to%20earn%20LUV">✈ telegram</a> ·
-        <a class="lk" target="_blank" rel="noopener" href="https://wa.me/?text=The%20LUV%20liquidity%20lock%2C%20live%3A%20every%20lock%20and%20its%20state%20%E2%80%94%20ownerless%2C%20no%20early%20exit%2C%20checkable%20by%20anyone%20%E2%9D%A4%20HOLD%20LUV%20to%20earn%20LUV%20https%3A//luv.pythai.net/liqlock.html">💬 whatsapp</a> ·
-        copy: <span class="mono">https://luv.pythai.net/liqlock.html</span></p>
-    </div>
+    <h2>Share the proof</h2>
+    <p class="sharerow"><a class="act" target="_blank" rel="noopener" href="https://twitter.com/intent/tweet?text=The%20LUV%20liquidity%20lock%2C%20live%3A%20every%20lock%20and%20its%20state%20%E2%80%94%20ownerless%2C%20no%20early%20exit%2C%20checkable%20by%20anyone%20%E2%9D%A4%20HOLD%20LUV%20to%20earn%20LUV%20https%3A//luv.pythai.net/liqlock.html">X</a><a class="act" target="_blank" rel="noopener" href="https://t.me/share/url?url=https%3A//luv.pythai.net/liqlock.html&text=The%20LUV%20liquidity%20lock%2C%20live%3A%20every%20lock%20and%20its%20state%20%E2%80%94%20ownerless%2C%20no%20early%20exit%2C%20checkable%20by%20anyone%20%E2%9D%A4%20HOLD%20LUV%20to%20earn%20LUV">Telegram</a><a class="act" target="_blank" rel="noopener" href="https://wa.me/?text=The%20LUV%20liquidity%20lock%2C%20live%3A%20every%20lock%20and%20its%20state%20%E2%80%94%20ownerless%2C%20no%20early%20exit%2C%20checkable%20by%20anyone%20%E2%9D%A4%20HOLD%20LUV%20to%20earn%20LUV%20https%3A//luv.pythai.net/liqlock.html">WhatsApp</a><button type="button" class="act copybtn" data-copy="https://luv.pythai.net/liqlock.html">copy link</button></p>
+    <p class="fine">Approved shares earn LUV. <a class="lk" href="/dapp.html#share">Sign in to send yours</a>.</p>
   </div>
 
 </main>
 <footer class="luvfoot"><div class="lf-in">
-  <div class="lf-luv"><p class="lf-h">SHAMBA LUV</p><ul>
-    <li>Sharing is caring. 1 LUV is 1 LUV.</li>
-    <li><a href="/faq.html#where">One address on ten chains</a>:<br><a class="lf-addr" href="https://etherscan.io/token/0x2711111111683B8708cb9a48cBf36a51315F8254" target="_blank" rel="noopener">0x2711111111683B8708cb9a48cBf36a51315F8254</a></li>
-    <li class="lf-marks"><a class="lf-ok" href="https://cypherpunk.pythai.net/" target="_blank" rel="noopener" title="The green checkmark is commitment III of cypherpunk4096: the LUV source is verified on Etherscan. The quantum compliance report is at cypherpunk.pythai.net."><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="8" fill="#3ff0b0"/><path d="M4.2 8.4l2.5 2.5 5.1-5.6" fill="none" stroke="#0b0712" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>cypherpunk4096</a> <a class="lf-punk" href="https://github.com/cypherpunk2048/quantum-standard/blob/HEAD/STANDARD.md" target="_blank" rel="noopener" title="cypherpunk2048, the standard cypherpunk4096 stands on, and CP2048-QR, its quantum-resistance standard.">[x] cypherpunk2048</a></li>
-  </ul></div>
-  <nav aria-label="LUV pages"><p class="lf-h">Visit</p><ul>
-    <li><a href="/dapp.html"><b>Sign in to EARN LUV</b></a></li><li><a href="/">Home</a></li><li><a href="/faq.html">FAQ</a></li><li><a href="/chart.html">Chart</a></li><li><a href="/rainbow.html">Rainbow</a></li><li><a href="/roadmap.html">Roadmap</a></li><li><a href="/liqlock.html">The lock</a></li><li><a href="/luvbus.html">LUVbus</a></li>
-  </ul></nav>
-  <nav aria-label="Papers and source"><p class="lf-h">Read</p><ul>
-    <li><a href="/faq.html#papers">The papers</a></li><li><a href="https://github.com/cypherpunk4096/emotonomics/blob/main/EMOTONOMICS.md" target="_blank" rel="noopener">Emotonomics</a></li><li><a href="https://github.com/SHAMBA-LUV" target="_blank" rel="noopener">LUV on GitHub</a></li><li><a href="https://github.com/cypherpunk4096/LUVwallet" target="_blank" rel="noopener">Wallet source</a></li><li><a href="https://github.com/cypherpunk4096/standard" target="_blank" rel="noopener">The standard</a></li><li><a href="https://scientific.pythai.net" target="_blank" rel="noopener">SCIEN·TIFIC</a></li><li><a href="/llms.txt">llms.txt, for agents</a></li>
-  </ul></nav>
-  <nav aria-label="Follow LUV"><p class="lf-h">Follow</p><ul>
-    <li><a href="https://x.com/shambaluv" target="_blank" rel="noopener">@shambaluv on X</a></li><li><a href="https://t.me/+yTfFYQlH53pmODcx" target="_blank" rel="noopener">Telegram</a></li><li><a href="https://soundcloud.com/mag-magnus/sets/music-for-robots-to-dance-2" target="_blank" rel="noopener">Music for robots</a></li><li><a href="mailto:luv@pythai.net">luv@pythai.net</a></li>
-  </ul></nav>
-  <p class="lf-note">Read from the chain by your browser. No keys held, no dependencies, every transaction signed in your own wallet.</p>
+  <p class="lf-luv"><b>SHAMBA LUV</b> <a class="lf-addr" href="https://etherscan.io/token/0x2711111111683B8708cb9a48cBf36a51315F8254" target="_blank" rel="noopener">0x2711111111683B8708cb9a48cBf36a51315F8254</a></p>
+  <nav aria-label="LUV pages"><a href="/">Home</a><a href="/dapp.html">Earn LUV</a><a href="/faq.html">FAQ</a><a href="/chart.html">Chart</a><a href="/roadmap.html">Roadmap</a><a href="/liqlock.html">The lock</a><a href="https://github.com/SHAMBA-LUV" target="_blank" rel="noopener">GitHub</a><a href="https://x.com/shambaluv" target="_blank" rel="noopener">X</a><a href="https://t.me/+yTfFYQlH53pmODcx" target="_blank" rel="noopener">Telegram</a><a href="mailto:luv@pythai.net">Email</a></nav>
+  <p class="lf-marks"><a class="lf-ok" href="https://cypherpunk.pythai.net/" target="_blank" rel="noopener" title="The green checkmark is commitment III of cypherpunk4096: the LUV source is verified on Etherscan. The quantum compliance report is at cypherpunk.pythai.net."><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="8" fill="#3ff0b0"/><path d="M4.2 8.4l2.5 2.5 5.1-5.6" fill="none" stroke="#0b0712" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>cypherpunk4096</a> <a class="lf-punk" href="https://github.com/cypherpunk2048/quantum-standard/blob/HEAD/STANDARD.md" target="_blank" rel="noopener" title="cypherpunk2048, the standard cypherpunk4096 stands on, and CP2048-QR, its quantum-resistance standard.">[x] cypherpunk2048</a></p>
+  <p class="lf-note"></p>
 </div></footer>
 <script src="luv.gate.js?v=1"></script>
 <script src="liqlock.js?v=8"></script>
 <script src="luv.newpair.js?v=1"></script>
-<script src="substrate/luv-share.js?v=9"></script>
 <script src="substrate/luv-cardshare.js?v=1"></script>
 <script src="site.js?v=23"></script>
 </body>
