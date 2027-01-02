@@ -15,10 +15,21 @@
   const fmtUsd = (v) => "$" + Number(v).toFixed(6);   // six decimals of USDC precision
   // the Uniswap quotes for ONE TRILLION LUV from the pair's reserves (V2 x·y=k, 0.3% pool fee, the trade's own impact)
   const quotesFrom = (luv, weth, ethUsd) => { const T = 1e12, buyEth = (weth * T * 1000) / ((luv - T) * 997), sellEth = (weth * T * 997) / (luv * 1000 + T * 997); return { amountLuv: T, buy1T: { eth: buyEth, usd: buyEth * ethUsd }, sell1T: { eth: sellEth, usd: sellEth * ethUsd }, mid1T: { eth: (weth / luv) * T, usd: (weth / luv) * T * ethUsd }, poolFeeBps: 30 }; };
-  let prevOneT = null;
+  let prevOneT = null, dayAgo = 0;
+  // what one LUV cost in dollars 24 hours ago, from the server's minute-by-minute history (read on arrival, then every ten minutes)
+  function readDayAgo() {
+    return fetch("market-history.json").then((r) => r.json()).then((h) => {
+      const at = Date.now() - 864e5, p = h.points || []; let ref = null;
+      for (const q of p) { if (q[0] <= at) ref = q; else break; }
+      dayAgo = ref && at - ref[0] < 2 * 36e5 ? ref[1] : 0;   // a gap in the history is no answer
+      if (lastShown) paintPrice(lastShown);
+    }).catch(() => {});
+  }
+  let lastShown = null;
   const fmtBig = (n) => { if (n >= 1e12) return (n / 1e12).toFixed(2) + " T"; if (n >= 1e9) return (n / 1e9).toFixed(2) + " B"; return Math.round(n).toLocaleString(); };
   const pct = (x) => (x >= 0 ? "+" : "") + x.toFixed(1) + "%";
   function paintPrice(m) {
+    lastShown = m;
     if (!m.quotes && m.reserves && m.reserves.luv > 0 && m.ethUsd > 0) m.quotes = quotesFrom(m.reserves.luv, m.reserves.weth, m.ethUsd);
     const oneT = m.quotes ? m.quotes.buy1T.usd : (m.oneTrillionUsd != null ? m.oneTrillionUsd : m.priceUsd * 1e12);
     document.querySelectorAll("[data-luv-sell]").forEach((el) => (el.textContent = m.quotes ? "sell 1T " + fmtUsd(m.quotes.sell1T.usd) : ""));
@@ -62,10 +73,19 @@
       if (prev !== null && v !== prev) { el.classList.remove("tick-up", "tick-dn"); void el.offsetWidth; el.classList.add(v > prev ? "tick-up" : "tick-dn"); const t = el.parentElement.querySelector("[data-luv-eth-tick]"); if (t) { t.textContent = v > prev ? "▲" : "▼"; t.className = v > prev ? "up" : "dn"; } }
       el.dataset.prev = String(v);
     });
-    document.querySelectorAll("[data-luv-h24]").forEach((el) => { const c = (m.priceChange && m.priceChange.h24) || 0; el.textContent = pct(c) + " 24h"; el.classList.toggle("up", c >= 0); el.classList.toggle("dn", c < 0); });
+    const c = dayAgo > 0 ? (m.priceUsd / dayAgo - 1) * 100 : null;   // in dollars, like the price beside it: it moves with ETH and with LUV's own trades
+    document.querySelectorAll("[data-luv-h24]").forEach((el) => { el.textContent = c === null ? "" : pct(c) + " 24h"; el.classList.toggle("up", c !== null && c >= 0); el.classList.toggle("dn", c !== null && c < 0); });
     document.querySelectorAll("[data-luv-block]").forEach((el) => (el.textContent = "block " + (m.chronos && m.chronos.block_number ? m.chronos.block_number.toLocaleString() : "…")));
     document.querySelectorAll("[data-luv-per-usd]").forEach((el) => (el.textContent = fmtBig(1 / m.priceUsd) + " LUV"));
     document.querySelectorAll("[data-luv-at]").forEach((el) => (el.textContent = new Date(m.t).toUTCString().replace(" GMT", " UTC")));
+  }
+  // how fresh the figures are, said beside them: live from the chain, or the server's last reading. Up to four hours old is
+  // fine for a casual look; older than that is said plainly.
+  var liveAt = 0, LIVE_FOR = 60000, CASUAL = 4 * 3600 * 1000;
+  function paintFresh(m, live) {
+    var age = Date.now() - m.t, at = new Date(m.t).toUTCString().slice(5, 22) + " UTC", n = m.chronos && m.chronos.block_number;
+    var t = live ? "Live from Ethereum" + (n ? ", block " + n.toLocaleString() : "") + ". Read again every 15 seconds while this page is open." : age <= CASUAL ? "Read from Ethereum at " + at + "." : "Last read at " + at + ", more than four hours ago. Uniswap has the price of this moment.";
+    document.querySelectorAll("[data-luv-fresh]").forEach(function (el) { el.textContent = t; });
   }
   function loadPrice() {
     fetch("market.json", { cache: "no-store" }).then((r) => r.json()).then(paintPrice).catch(() => {
@@ -95,15 +115,15 @@
       m.t = Date.now(); m.priceUsd = usd; m.priceNative = nat; m.oneTrillionUsd = usd * 1e12; m.ethUsd = ethUsd; m.priceX = nat / SEED_NATIVE;
       m.liquidity = { usd: weth * ethUsd * 2, quote: weth, base: luv }; m.reserves = { luv: luv, weth: weth }; m.quotes = quotesFrom(luv, weth, ethUsd); m.marketCap = usd * ((m.totalSupply || 111111111111111111) - (m.burned || 0));
       m.chronos = { block_number: parseInt(rs[2].result, 16) };
-      paintPrice(m);
+      liveAt = Date.now(); paintPrice(m); paintFresh(m, true);
     }).catch(function () {});
   }
   if (document.querySelector("[data-luv-1t]")) {
-    var poll = function () { fetch("market.json", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (m) { lastMarket = m; paintPrice(m); }).catch(function () {}); };
-    poll(); setInterval(poll, 60000);
+    var poll = function () { fetch("market.json", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (m) { lastMarket = m; if (Date.now() - liveAt < LIVE_FOR) return; paintPrice(m); paintFresh(m, false); }).catch(function () {}); };   // the server's reading, a minute old, never covers a live one
+    poll(); setInterval(poll, 60000); if (document.querySelector("[data-luv-h24]")) { readDayAgo(); setInterval(readDayAgo, 600000); }
     if (!document.getElementById("luvchart")) { setTimeout(readReserves, 1500); setInterval(function () { if (!document.hidden) readReserves(); }, 15000); document.addEventListener("visibilitychange", function () { if (!document.hidden) readReserves(); }); }
   }
-  document.addEventListener("luv:market", function (e) { if (e.detail) { lastMarket = e.detail; paintPrice(e.detail); } });
+  document.addEventListener("luv:market", function (e) { if (e.detail) { lastMarket = e.detail; liveAt = Date.now(); paintPrice(e.detail); } });
 
   // 3. copy the contract address (buttons carry the exact address; the code element is user-select:all as the no-JS fallback)
   document.querySelectorAll(".copybtn[data-copy]").forEach((b) => {
