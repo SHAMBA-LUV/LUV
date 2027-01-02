@@ -5,9 +5,9 @@
 //
 // v5 (2026-11-28): the page says what the chain says. A matured lock is shown as matured, never as
 // "locked", and the beneficiary is treated as a client of the locker: its options (redeem · extend ·
-// lock afresh) are listed for every visitor and simulated against Ethereum as the beneficiary would
-// send them. A wallet is asked for only to sign, and the buttons arm only for the address the
-// contract itself would accept.
+// lock afresh) are simulated against Ethereum as the beneficiary would
+// send them. v8 (2027-01-02): those options are the liquidity admin, behind the OVERLORD gate (luv.gate.js);
+// the locks, their state and the proof stay public. The contract itself accepts only a lock's beneficiary.
 // Contract source + tests: https://github.com/SHAMBA-LUV/liq-locker
 "use strict";
 
@@ -126,7 +126,12 @@ const TOKENS = [
   { a: PAXG, sym: "PAXG", dec: 18, what: "gold (PAXG)" },
   { a: XAUT, sym: "XAUt", dec: 6, what: "gold (XAUt)" },
 ];
-const tokenOf = (a) => TOKENS.find((t) => same(t.a, a));
+// the pool tokens of the two pairs luv.newpair.js opens, so a lock of them reads by name
+const LP_TOKENS = [
+  { a: "0xF3990eA1C1BB1F583b9Dd2A01F6719bC0E885726", sym: "LUV/PAXG LP", dec: 18 },
+  { a: "0x082AE3004546153af5bb3C16900a443B460BD962", sym: "LUV/WBTC LP", dec: 18 },
+];
+const tokenOf = (a) => [...TOKENS, ...LP_TOKENS].find((t) => same(t.a, a));
 // exact: integer units → decimal text, nothing rounded
 function fmtUnits(v, dec) {
   const base = 10n ** BigInt(dec);
@@ -222,6 +227,7 @@ async function refresh() {
 
     renderLocks(LOCKS);
     const key = LOCKS.map((l) => `${l.id}:${l.withdrawn}:${l.isLocked}:${l.unlockAt}`).join("|") + "|" + ACCOUNT;
+    if (!ACCOUNT) return;   // closed: the public figures above are all there is to paint
     if (key !== DESK_KEY) { DESK_KEY = key; await renderDesk(); } else resimulate();
   } catch (e) {
     $("s-read").textContent = `read failed: ${e.message} — the chain is the source; reload to try again`;
@@ -256,7 +262,7 @@ function renderLocks(locks) {
 }
 
 /* ── the beneficiary's desk ─────────────────────────────────────────────────── */
-// Every option is rendered for every visitor and simulated `from` the beneficiary. The button arms
+// Built only behind the gate. Every option is simulated `from` the beneficiary, and the button arms
 // only when the connected wallet is the address the contract would accept.
 const SIMS = []; // [{ node, from, data(), to }]
 
@@ -391,17 +397,22 @@ function resimulate() {
 /* ── signing — only ever on the visitor's click, in the visitor's wallet ─────── */
 function log(node) { $("txlog").prepend(node); }
 
-async function connect() {
-  if (!window.ethereum) { $("who").textContent = "no wallet in this browser — the page stays read-only, which is all a reader needs"; return; }
-  try {
-    const [a] = await window.ethereum.request({ method: "eth_requestAccounts" });
-    const chain = await window.ethereum.request({ method: "eth_chainId" });
-    if (chain !== "0x1") await window.ethereum.request({ method: "wallet_switchEthereumChain", params: [{ chainId: "0x1" }] });
-    ACCOUNT = a;
-    $("connect").textContent = "connected";
-    DESK_KEY = ""; await refresh();
-    await showRoles();
-  } catch (e) { $("who").textContent = `not connected: ${e.message || e}`; }
+// The OVERLORD gate (luv.gate.js): the controls are built only while bankon.eth is the connected wallet, and are taken
+// away again when it is not. The contract is the real lock: it refuses anyone but a lock's beneficiary.
+const GATE = window.LUVGate;
+async function gate(account, isOverlord) {
+  ACCOUNT = isOverlord ? account : null; DESK_KEY = "";
+  $("admin").hidden = $("addliq").hidden = !isOverlord;
+  $("connect").hidden = isOverlord;
+  if (!isOverlord) { $("opts").replaceChildren(); $("add-body").replaceChildren(); SIMS.length = 0; $("gate-what").hidden = false; $("who").textContent = "Closed."; return; }
+  $("gate-what").hidden = true; $("who").textContent = "bankon.eth recognized. Reading the locks…";
+  await refresh(); await showRoles();
+  if (location.hash === "#desk") $("desk").scrollIntoView();
+}
+async function onEthereum() {
+  const p = GATE.provider();
+  if (await p.request({ method: "eth_chainId" }) !== "0x1") await p.request({ method: "wallet_switchEthereumChain", params: [{ chainId: "0x1" }] });
+  if (await p.request({ method: "eth_chainId" }) !== "0x1") throw new Error("switch the wallet to Ethereum mainnet first");
 }
 
 async function send(btn, data, what, to = LOCKER) {
@@ -411,7 +422,8 @@ async function send(btn, data, what, to = LOCKER) {
     const sim = await simulate(ACCOUNT, data, to);
     if (!sim.ok) { line.textContent = `${what}: not sent — ${sim.why}`; btn.disabled = false; return false; }
     line.textContent = `${what}: waiting for your signature…`;
-    const hash = await window.ethereum.request({ method: "eth_sendTransaction", params: [{ from: ACCOUNT, to, data }] });
+    await onEthereum();
+    const hash = await GATE.provider().request({ method: "eth_sendTransaction", params: [{ from: ACCOUNT, to, data }] });
     line.textContent = `${what}: sent · `; line.append(link(`${EXPLORER}/tx/${hash}`, hash.slice(0, 22) + "… ↗"), " · waiting for the block…");
     for (let i = 0; i < 90; i++) {
       await new Promise((r) => setTimeout(r, 4000));
@@ -498,7 +510,7 @@ async function readPool() {
 const toWei = (x) => { const [w, f = ""] = String(x).trim().split("."); return BigInt(w || "0") * 10n ** 18n + BigInt((f + "0".repeat(18)).slice(0, 18) || "0"); };
 
 async function renderAdd() {
-  const box = $("add-body"); if (!box) return;
+  const box = $("add-body"); if (!box || !ACCOUNT) return;
   await readPool();
   box.replaceChildren();
   const eth = el("input", "inp"); eth.type = "text"; eth.value = "0.01"; eth.style.width = "8em";
@@ -575,7 +587,8 @@ async function sendValue(btn, to, data, value, what) {
     try { await rpc("eth_call", [{ from: ACCOUNT, to, data, value: "0x" + value.toString(16) }, "latest"]); }
     catch (e) { const d = typeof e.data === "string" ? e.data : ""; line.textContent = `${what}: not sent — ${ERRORS[d.slice(0, 10)] || e.message}`; btn.disabled = false; return false; }
     line.textContent = `${what}: waiting for your signature…`;
-    const hash = await window.ethereum.request({ method: "eth_sendTransaction", params: [{ from: ACCOUNT, to, data, value: "0x" + value.toString(16) }] });
+    await onEthereum();
+    const hash = await GATE.provider().request({ method: "eth_sendTransaction", params: [{ from: ACCOUNT, to, data, value: "0x" + value.toString(16) }] });
     line.textContent = `${what}: sent · `; line.append(link(`${EXPLORER}/tx/${hash}`, hash.slice(0, 22) + "… ↗"), " · waiting for the block…");
     for (let i = 0; i < 90; i++) {
       await new Promise((r) => setTimeout(r, 4000));
@@ -601,9 +614,10 @@ function mountStatic() {
     row.append(who);
     trail.append(row);
   }
-  $("connect").addEventListener("click", connect);
+  GATE.wire($("connect"), $("who"), () => {});
+  GATE.on(gate);
 }
 
 mountStatic();
-refresh().then(renderAdd);
+refresh().then(() => GATE.quiet());
 setInterval(refresh, 60_000);

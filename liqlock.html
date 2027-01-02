@@ -75,6 +75,7 @@ footer a{color:var(--pink);text-decoration:underline;text-underline-offset:3px}
 .act{font:700 .9rem system-ui,sans-serif;letter-spacing:.06em;padding:9px 16px;border-radius:999px;cursor:pointer;
   border:1px solid var(--gold);background:transparent;color:var(--gold)}
 .act:hover:not(:disabled){background:rgba(255,209,102,.12)}.act:disabled{opacity:.4;cursor:not-allowed}
+.act[aria-pressed="true"]{background:rgba(255,209,102,.18)}.np-steps{margin:1em 0;padding-left:1.4em;line-height:1.9}.np-steps .done{opacity:.65}.np-steps .next{font-weight:700}#newpair .grid{margin-top:1em}.card,.card .mono,.card code{overflow-wrap:anywhere;min-width:0}#newpair .row,#addliq .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:.8em 0}#addliq select{max-width:100%}#newpair .cell .fine{display:block;margin:.2em 0 0}#newpair .row .fine,#addliq .row .fine{margin:0}#desk,#newpair,#addliq{scroll-margin-top:110px}.gatepick{display:flex;flex-wrap:wrap;gap:8px}[hidden]{display:none!important}
 .act.primary{background:var(--gold);color:#0c0814}
 .inp{font:inherit;font-family:var(--mono);font-size:.9rem;width:7.5em;padding:7px 9px;border-radius:9px;border:1px solid #2c2244;background:#0c0814;color:#fff}
 select.inp{max-width:100%;min-width:0;text-overflow:ellipsis}
@@ -146,7 +147,7 @@ a:hover b,a:hover code,a:hover span{color:#0ecb81 !important}
 <main class="wrap">
   <nav class="deck" aria-label="the cockpit">
     <span class="deck-t">COCKPIT</span>
-    <a href="#proof">lock state</a><a href="#token">token · price</a><a href="#overview">overview</a><a href="#desk">beneficiary desk</a><a href="#addliq">add liquidity</a><a href="#locks">every lock</a><a href="#c-luv">contracts</a><a href="#trail">trail</a>
+    <a href="#proof">lock state</a><a href="#token">token · price</a><a href="#overview">overview</a><a href="#desk">liquidity admin</a><a href="#locks">every lock</a><a href="#c-luv">contracts</a><a href="#trail">trail</a>
     <a class="home" href="index.html">← SHAMBA LUV</a>
   </nav>
 
@@ -201,7 +202,7 @@ a:hover b,a:hover code,a:hover span{color:#0ecb81 !important}
     <div class="trailrow"><span class="what"><b>Fees.</b> 5% on trades through the pair, split 3% to holders (reflection), 1% to the pool, 1% to the team. Wallet-to-wallet transfers carry no fee and no minimum: 1 LUV == 1 LUV. A buy-and-sell round trip costs about 10.3% before price impact and gas.</span></div>
     <div class="trailrow"><span class="what"><b>Limits.</b> Maximum transaction 1% of supply; the pair, the treasury and the platform contracts are exempt.</span></div>
     <div class="trailrow"><span class="what"><b>Control.</b> The token's owner is bankon.eth <span class="mono">0x10f7…D169</span> (treasury and deployer). Ownership is <b>not renounced</b>: the owner can still set fee and limit exemptions.</span></div>
-    <div class="trailrow"><span class="what"><b>Liquidity.</b> The treasury's LP sits in <span class="mono">liquidity_locker</span> <span class="mono">0x1111…f502</span>: ownerless, extend-only, no early exit, source verified. Its live state, maturity and the beneficiary's options are read above and below.</span></div>
+    <div class="trailrow"><span class="what"><b>Liquidity.</b> The treasury's LP sits in <span class="mono">liquidity_locker</span> <span class="mono">0x1111…f502</span>: ownerless, extend-only, no early exit, source verified. Its live state and maturity are read above and below.</span></div>
     <div class="trailrow"><span class="what"><b>Distribution.</b> The free airdrop is closed; Polygon-era LUV is honoured 1:1 on Ethereum. LUV exists only at <span class="mono">0x2711…8254</span> on Ethereum; any other "LUV" is not LUV.</span></div>
     <p class="fine">Sources: the verified contracts on Etherscan, the pair's reserves and <a href="llms.txt">llms.txt</a> · questions in the <a href="faq.html">FAQ</a>.</p>
   </div>
@@ -216,26 +217,32 @@ a:hover b,a:hover code,a:hover span{color:#0ecb81 !important}
       ends the commitment by accident.</p>
     <p class="body"><b>Said plainly:</b> until the beneficiary acts, the matured LP can be withdrawn by the
       beneficiary at any time, and by nobody else. This page will not call it "locked" until the chain does.
-      Every option the beneficiary holds is listed below, for everyone to see, and each is checked against the
-      chain as you read it.</p>
+      Its state is read from the chain again every minute.</p>
   </div>
 
   <div class="card" id="desk">
-    <h2>The beneficiary's desk — every option, shown to everyone</h2>
-    <p class="body">The beneficiary is a client of this locker like anyone else: it holds options, not powers.
-      It can <b>redeem</b> a matured lock, <b>extend</b> any lock it owns (never shorten it), or <b>lock</b> LP
-      afresh. Nobody — the beneficiary included — can open a lock early. Each option below is
-      <b>simulated against Ethereum right now</b> as the beneficiary would send it, so you see whether it would
-      succeed before anyone signs.</p>
-    <div class="who-bar"><button class="act" id="connect" type="button">connect wallet</button>
-      <span id="who" class="fine" style="margin:0">read-only — CONNECT recognizes what your address owns: LP in the locker, LP in your wallet, LUV. Only a lock’s beneficiary can sign its options.</span></div>
-    <div id="opts"><p class="fine">reading…</p></div>
-    <div id="txlog" class="txlog"></div>
+    <h2>Liquidity admin <span class="fine">behind the OVERLORD gate</span></h2>
+    <p class="body" id="gate-what">Extending, redeeming, locking and adding liquidity are handled here by bankon.eth. Connect that wallet and the
+      controls open. Everything else on this page is public and needs no wallet.</p>
+    <div class="who-bar"><button class="act" id="connect" type="button">CONNECT</button>
+      <span id="who" class="fine" style="margin:0" role="status">Closed.</span></div>
+    <div id="admin" hidden>
+      <p class="fine">Each option is simulated against Ethereum before anything is signed. A lock can be made longer, never shorter.</p>
+      <div id="opts"><p class="fine">reading…</p></div>
+      <div id="txlog" class="txlog"></div>
+    </div>
   </div>
 
-  <div class="card" id="addliq">
+  <div class="card" id="newpair" hidden>
+    <h2>Open a new pair: LUV with gold or bitcoin</h2>
+    <p class="body">Say how much gold or bitcoin goes in. The matching LUV is worked out from the price LUV has now, and every step is
+      sent in the order it must happen.</p>
+    <div id="newpair-body"></div>
+  </div>
+
+  <div class="card" id="addliq" hidden>
     <h2>Add to the liquidity — keep it, lock it, or have it locked for you</h2>
-    <p class="body">Anyone can add to the LUV/WETH pair from what they own, and choose what happens to the LP:
+    <p class="body">Add to the LUV/WETH pair from this wallet, and choose what happens to the LP:
       <b>keep it</b> unlocked in their wallet, <b>lock it</b> afterwards for as long as they choose, or take the
       <b>forced lock</b> — a service: one transaction adds the liquidity and locks the LP for you, so it never
       touches a wallet and cannot be sold before the lock exists. Every lock is redeemed the same way: at maturity,
@@ -315,12 +322,12 @@ a:hover b,a:hover code,a:hover span{color:#0ecb81 !important}
     never pay twice. Rewards and limits are whatever the on-chain registry says — it is the final word.</p>
     <div id="luvshare" data-luvshare data-label="share the proof" data-note="off"
       data-url="https://luv.pythai.net/liqlock.html"
-      data-text="The LUV liquidity lock, live: every lock, its state and every option its beneficiary holds — ownerless, no early exit, checkable by anyone: the chain answers, not a badge ❤ HOLD LUV to earn LUV"
+      data-text="The LUV liquidity lock, live: every lock and its state — ownerless, no early exit, checkable by anyone: the chain answers, not a badge ❤ HOLD LUV to earn LUV"
       data-earn="tweet">
       <p class="fine">
-        <a class="lk" target="_blank" rel="noopener" href="https://twitter.com/intent/tweet?text=The%20LUV%20liquidity%20lock%2C%20live%3A%20every%20lock%2C%20its%20state%20and%20every%20option%20its%20beneficiary%20holds%20%E2%80%94%20ownerless%2C%20no%20early%20exit%2C%20checkable%20by%20anyone%20%E2%9D%A4%20HOLD%20LUV%20to%20earn%20LUV%20https%3A//luv.pythai.net/liqlock.html">𝕏 post</a> ·
-        <a class="lk" target="_blank" rel="noopener" href="https://t.me/share/url?url=https%3A//luv.pythai.net/liqlock.html&text=The%20LUV%20liquidity%20lock%2C%20live%3A%20every%20lock%2C%20its%20state%20and%20every%20option%20its%20beneficiary%20holds%20%E2%80%94%20ownerless%2C%20no%20early%20exit%2C%20checkable%20by%20anyone%20%E2%9D%A4%20HOLD%20LUV%20to%20earn%20LUV">✈ telegram</a> ·
-        <a class="lk" target="_blank" rel="noopener" href="https://wa.me/?text=The%20LUV%20liquidity%20lock%2C%20live%3A%20every%20lock%2C%20its%20state%20and%20every%20option%20its%20beneficiary%20holds%20%E2%80%94%20ownerless%2C%20no%20early%20exit%2C%20checkable%20by%20anyone%20%E2%9D%A4%20HOLD%20LUV%20to%20earn%20LUV%20https%3A//luv.pythai.net/liqlock.html">💬 whatsapp</a> ·
+        <a class="lk" target="_blank" rel="noopener" href="https://twitter.com/intent/tweet?text=The%20LUV%20liquidity%20lock%2C%20live%3A%20every%20lock%20and%20its%20state%20%E2%80%94%20ownerless%2C%20no%20early%20exit%2C%20checkable%20by%20anyone%20%E2%9D%A4%20HOLD%20LUV%20to%20earn%20LUV%20https%3A//luv.pythai.net/liqlock.html">𝕏 post</a> ·
+        <a class="lk" target="_blank" rel="noopener" href="https://t.me/share/url?url=https%3A//luv.pythai.net/liqlock.html&text=The%20LUV%20liquidity%20lock%2C%20live%3A%20every%20lock%20and%20its%20state%20%E2%80%94%20ownerless%2C%20no%20early%20exit%2C%20checkable%20by%20anyone%20%E2%9D%A4%20HOLD%20LUV%20to%20earn%20LUV">✈ telegram</a> ·
+        <a class="lk" target="_blank" rel="noopener" href="https://wa.me/?text=The%20LUV%20liquidity%20lock%2C%20live%3A%20every%20lock%20and%20its%20state%20%E2%80%94%20ownerless%2C%20no%20early%20exit%2C%20checkable%20by%20anyone%20%E2%9D%A4%20HOLD%20LUV%20to%20earn%20LUV%20https%3A//luv.pythai.net/liqlock.html">💬 whatsapp</a> ·
         copy: <span class="mono">https://luv.pythai.net/liqlock.html</span></p>
     </div>
   </div>
@@ -343,7 +350,9 @@ a:hover b,a:hover code,a:hover span{color:#0ecb81 !important}
   </ul></nav>
   <p class="lf-note">Read from the chain by your browser. No keys held, no dependencies, every transaction signed in your own wallet.</p>
 </div></footer>
-<script src="liqlock.js?v=7"></script>
+<script src="luv.gate.js?v=1"></script>
+<script src="liqlock.js?v=8"></script>
+<script src="luv.newpair.js?v=1"></script>
 <script src="substrate/luv-share.js?v=9"></script>
 <script src="substrate/luv-cardshare.js?v=1"></script>
 <script src="site.js?v=23"></script>
