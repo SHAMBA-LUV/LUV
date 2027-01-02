@@ -19,6 +19,8 @@
 - https://luv.pythai.net/airdrop/pulse — the ledger as counts only: participants, collectingNow, collected7d, shares24h, shares7d
 
 ## Trading guide for bots
+- Removing LUV/WETH liquidity: call removeLiquidity and take WETH. The ETH methods pass LUV through the router, so it is charged twice (90.25% arrives, not 95%), and they revert when accumulatedFees >= payoutThreshold (1e31). Measured on a fork, 2027-01-02.
+- A wallet with code (a smart account, EIP-7702) is a contract to LUV: the 5% applies to its transfers unless it is exempt.
 - Fee-on-transfer token: use V2 router methods that SupportingFeeOnTransferTokens, or the Universal Router. The Uniswap auto-router may say "no routes".
 - Slippage: 10% minimum for humans; 30% recommended window for bots on both sides while the pool is young.
 - processFees() on the token (selector 0xba69ebed) is permissionless housekeeping; anyone may call it.
@@ -35,4 +37,4 @@
 - https://github.com/SHAMBA-LUV — the organisation. LUV (platform), SHAMBALUV (canonical docs), liq-locker, luv-locker, vesting, luv-site-archive (the first site, mapped).
 - https://github.com/cypherpunk4096/standard — the standard LUV builds to.
 - https://cypherpunk.pythai.net/ — the quantum compliance report (cypherpunk2048 CP2048-QR and cypherpunk4096 commitment V). The LUV token meets commitment V: it checks no signature, so it has no signature scheme to break or replace. The LUVwallet signs with secp256k1 today: classical, with a replaceable signer on the smart account; no post-quantum signature is live. https://luv.pythai.net/faq.html#quantum
-- Pages: / (landing), /faq.html, /chart.html, /roadmap.html, /liqlock.html
+- Pages: / (landing), /faq.html, /chart.html, /roadmap.html, /liqlock.html, /provide.html (anyone adds liquidity), /farming.html (staking and farming: research, nothing on offer)

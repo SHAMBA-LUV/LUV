@@ -23,14 +23,12 @@ hard-test harness.
   (one wei more reverts `UniswapV2: OVERFLOW`), paired with ETH at exactly **10 wei per LUV** at
   genesis. The pair: [`LUV/WETH 0x57D2…8a31`](https://etherscan.io/address/0x57D2085Aa859a145cB107845AD03c0eAAFBD8a31)
   · [pair holders](https://etherscan.io/token/0x57D2085Aa859a145cB107845AD03c0eAAFBD8a31#balances).
-- **LP holding wallet & lock status:** the treasury
-  [`0x10f7…d169` (bankon.eth)](https://etherscan.io/address/0x10f7ee226b16bea7f365dc1edef159fc1957d169)
-  holds **100% of circulating LP** — confirmed on-chain: LP `totalSupply` − treasury balance =
-  exactly the 1000-wei `MINIMUM_LIQUIDITY`. **The LP is not yet locked. Locking the liquidity and
-  the LUVlocker supply-lock are the standing priority**, targeting
-  [`LUVLocker 0xe07A…B898`](https://etherscan.io/address/0xe07ACAde4bE2bbc264EA702880ed988EBae9B898)
-  — see [SECURITY.md](SECURITY.md) (the supply-lock routes through
-  the fixed vault; the LP-lock is the lower-risk first move).
+- **The liquidity lock:** 16,419,484.36 LP, all of the circulating LUV/WETH liquidity, is in an ownerless locker,
+  [`liquidity_locker 0x1111…f502`](https://etherscan.io/address/0x111111f70cb3469B5285862d7a4e7Cb53d04f502), for
+  [bankon.eth](https://etherscan.io/address/0x10f7ee226b16bea7f365dc1edef159fc1957d169). The first term ran in full to
+  2026-11-22 with nothing withdrawn, and the lock was [extended on 2027-01-02](https://etherscan.io/tx/0xe291637258436e44f0d16cb5422f98908c7effa9146c4f9c0e1fa7f56e64a044) to
+  **2027-01-15, 00:00 UTC**. Nobody can take the liquidity out before then. The live state is on
+  [luv.pythai.net/liqlock.html](https://luv.pythai.net/liqlock.html).
 - **Allocation (actual → next):** the non-circulating remainder is held by the treasury today; the
   **marketing · development · community allocation wallets are being made actual next** — each
   component spends only by **2-of-3 DAIO consensus** (*consensus before custody*), and the
@@ -46,12 +44,32 @@ hard-test harness.
 - The **5%** (3% reflection + 1% liquidity + 1% team) is a **trading reward** — it applies to
   **buys and sells** (a non-exempt contract counterparty, i.e. the DEX pair), never to ordinary
   transfers.
+- **A wallet with smart account features counts as a contract.** The token looks for code at the address, so such a wallet pays
+  the 5% on ordinary transfers too, unless it is exempt.
 - **Bridges / infra are fee-exempt** exactly like the liquidity wallet (`setFeeExemption`), so
   bridging and protocol plumbing incur no fee.
 - Unified **10-trillion payout**: reflection + team + liquidity distribute in one transaction.
 
 Full details in [`LUV.md`](LUV.md) (every function + complete Node.js interaction). The full
 security posture, disclosure policy and the green test suite are in [SECURITY.md](SECURITY.md); detailed findings are held under OVERLORD access while they remain live and unfixed.
+
+## Liquidity: lock it, provide it
+| Page | What it does |
+|---|---|
+| [`liqlock.html`](https://luv.pythai.net/liqlock.html) | The lock, read live. CONNECT opens the admin for bankon.eth: extend, add, open new pairs, and [lock shares for different periods](https://luv.pythai.net/liqlock.html#split) |
+| [`provide.html`](https://luv.pythai.net/provide.html) | Anyone adds to the LUV/WETH pool from their own wallet and locks any share of it |
+| [`farming.html`](https://luv.pythai.net/farming.html) | Staking, farming and buying straight into liquidity. Research: nothing there is built or on offer |
+
+- **The locker cannot divide a lock.** A split takes the tokens from the wallet, or from a lock whose term has ended, and makes
+  one lock per share. A plan for a lock that is still closed waits in the browser.
+- **Take liquidity out as WETH, not ETH.** Measured on a copy of Ethereum, 2027-01-02: as WETH, 95% of the LUV arrives. As ETH it is
+  90.25%, because LUV passes through the router and is charged twice; and once 10 trillion LUV of fees is waiting, the
+  transaction fails, because LUV's own payout uses the same router and takes the WETH meant for the provider.
+- **The gate.** `liqlock.config.js` names the OVERLORD address and `liqlock.gate.js` recognizes it. That decides what a page shows.
+  The locker alone decides who may extend a lock or take it out.
+
+`liqlock.{gate,split,chain,provide}.js` and `liqlock.gate.css` are the same files as in
+[liq-locker `service/`](https://github.com/SHAMBA-LUV/liq-locker/tree/main/service). Change both together.
 
 ## Layout
 ```
